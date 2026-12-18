@@ -1,0 +1,79 @@
+# CallBook — Libro de Guardia v5.8.5 multiusuari
+
+Llibre de guàrdia de radioaficionat compartit per a diversos usuaris, cadascun des del seu equip.
+
+## Model d'usuaris i privadesa
+
+- Cada usuari entra amb el seu **indicatiu i contrasenya**.
+- Tots els usuaris identificats **veuen els QSO de tots** a la taula i al mapa.
+- Cada usuari només pot **crear, editar i borrar els seus QSO**.
+- La descàrrega **JSON i ADIF només conté els contactes de qui la demana**. Això ho imposa el servidor (`/api/export/json` i `/api/export/adif`), no només el botó de la pàgina.
+- En importar, el servidor assigna sempre els contactes a l'usuari que importa; ningú pot importar a nom d'un altre.
+- Les **notes** d'un QSO només les veu el seu propietari.
+- QRZ i la geocodificació només funcionen amb sessió iniciada.
+
+Important: si un usuari pot veure un QSO a la pantalla, tècnicament el pot copiar a mà o inspeccionant el navegador. Cap programa pot mostrar una dada i alhora fer impossible copiar-la. El que sí que fa la v5.8.5 és impedir la descàrrega oficial en bloc dels contactes dels altres i amagar-ne les notes.
+
+## Primera instal·lació
+
+1. Fes còpia de seguretat de la carpeta actual.
+2. Copia aquesta carpeta al NAS **sense esborrar el teu `api/.env` actual**. Aquest paquet no conté cap `.env` real, només `api/.env.example`.
+3. Arrenca-ho:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Obre `http://IP-DEL-NAS:5555`.
+5. La primera vegada, crea el teu compte d'**administrador** amb el teu indicatiu, locator i una contrasenya d'almenys 8 caràcters.
+6. Els altres radioaficionats poden prémer **«¿No tienes cuenta? Solicitar acceso»**, triar la seva contrasenya i enviar la sol·licitud amb un missatge opcional per a tu.
+7. Quan entris com a administrador veuràs un **badge vermell** al botó de configuració si hi ha sol·licituds pendents. Des de **Configuración → Solicitudes de acceso** les pots **aprovar o rebutjar**. Fins que no aprovis, aquella persona no pot entrar ni veure cap QSO.
+8. Si ho prefereixes, també pots continuar creant usuaris manualment des de **Configuración → Usuarios** amb una contrasenya temporal.
+
+## Dades i còpies de seguretat
+
+Dins de `data/` hi ha:
+
+- `contacts.json` — tots els QSO compartits, amb el propietari de cadascun.
+- `users.json` — usuaris i contrasenyes xifrades amb PBKDF2; mai en text pla.
+- `sessions.json` — sessions actives, amb els tokens guardats en forma de hash.
+- `registration-requests.json` — sol·licituds d'accés pendents o rebutjades; les contrasenyes sol·licitades hi són amb hash PBKDF2 i s'esborren en rebutjar.
+
+Inclou tota la carpeta `data/` a les còpies de seguretat i tracta-la com a privada. No la publiquis a GitHub.
+
+Si ja tenies QSO de la v5.6, el camp `operator` es fa servir com a propietari. Quan creïs l'usuari amb aquell mateix indicatiu, aquells QSO passaran a ser seus per editar i exportar.
+
+## Seguretat
+
+- No comparteixis ni publiquis cap ZIP/RAR que contingui `api/.env`: hi ha la contrasenya de QRZ.
+- La imatge Docker no copia `.env` a dins.
+- Fes-lo servir a la xarxa de casa o per Tailscale. Si l'obres a internet amb Tailscale Funnel, la v5.8.5 detecta l'HTTPS de Funnel i marca la galeta de sessió com a segura automàticament; l'accés local per HTTP continua funcionant. Amb un altre proxy HTTPS, posa `COOKIE_SECURE=true` a `api/.env`.
+- L'administrador pot desactivar usuaris i reiniciar-ne la contrasenya des de Configuración.
+
+## Què corregeix la v5.8.5
+
+- **Límit d'intents d'accés amb Funnel:** el servidor ara compta els intents d'inici de sessió i de registre per la IP real del visitant (l'última de la llista que afegeix Tailscale Funnel), no per la primera, que un visitant podria inventar-se per esquivar el límit. La resta és igual que la v5.8.4.
+
+## Què afegeix la v5.8.5
+
+- **Registre amb aprovació:** sol·licitud pública d'accés, badge de pendents per a l'administrador i aprovació/rebuig des de Configuración. Les sol·licituds caduquen als 30 dies i hi ha límit antiabús per IP.
+
+- Comptes d'usuari amb sessions segures (cookie HttpOnly) i primer administrador guiat.
+- Vista compartida de tots els QSO, amb edició/borrada només dels propis.
+- Exportació JSON/ADIF només pròpia, imposada al servidor.
+- Importació sempre a nom de qui importa, amb detecció de duplicats.
+- Notes privades per al propietari.
+- Gestió d'usuaris per a l'administrador i canvi de contrasenya per a tothom.
+- Tot el de la v5.6: persistència al NAS, geocodificació, hora UTC i RST, mapa mundial, bandes 30/17/12 m i QRZ segur.
+
+La v5.8.5 corregeix la lectura de les respostes XML de QRZ quan porten namespace (això feia que una clau de sessió vàlida no es trobés i sortís «QRZ rechazó el inicio de sesión») i mostra l'error concret de QRZ quan l'inici de sessió és rebutjat (per exemple, usuari o contrasenya incorrectes a `api/.env`, bloqueig temporal o falta de subscripció XML). També corregeix un possible problema de permisos: en arrencar, el contenidor ajusta la propietat de la carpeta `data/` muntada des del NAS perquè el servidor hi pugui escriure, i després continua executant-se amb l'usuari intern sense privilegis.
+
+
+## Si QRZ rebutja l'inici de sessió
+
+El botó QRZ fa servir `QRZ_USER` i `QRZ_PASS` de `api/.env` per connectar-se al servei XML de QRZ. Si diu que l'usuari o la contrasenya són incorrectes:
+
+1. Comprova que pots entrar a qrz.com amb aquell usuari i contrasenya.
+2. Corregeix `QRZ_USER` / `QRZ_PASS` a `api/.env` (sense cometes ni espais al voltant del `=`).
+3. Recrea el contenidor de l'API perquè llegeixi el nou `.env`: `docker compose up -d --build`.
+4. Si has fet diversos intents fallits, QRZ pot bloquejar temporalment els inicis de sessió XML; espera uns minuts abans de tornar-ho a provar.

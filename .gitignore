@@ -1,0 +1,7 @@
+api/.env
+data/contacts.json
+data/users.json
+data/sessions.json
+data/registration-requests.json
+__pycache__/
+*.pyc
