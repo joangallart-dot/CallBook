@@ -20,10 +20,10 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 load_dotenv()
 
-VERSION = "5.8.6"
+VERSION = "5.8.7"
 QRZ_USER = os.getenv("QRZ_USER", "").strip()
 QRZ_PASS = os.getenv("QRZ_PASS", "").strip()
-USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.8.6").strip() or "CallBook/5.8.6"
+USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.8.7").strip() or "CallBook/5.8.7"
 GEOCODER_URL = os.getenv(
     "GEOCODER_URL", "https://nominatim.openstreetmap.org/search"
 ).strip()
@@ -37,6 +37,7 @@ REGISTRATION_FILE = Path(
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").strip().lower() in ("1", "true", "yes")
 SESSION_COOKIE = "callbook_session"
 SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+SESSION_IDLE_TIMEOUT_SECONDS = 15 * 60
 PRESENCE_WINDOW_SECONDS = 120
 PRESENCE_WRITE_INTERVAL_SECONDS = 20
 PASSWORD_ITERATIONS = 600_000
@@ -285,10 +286,28 @@ def _current_user(request, required=True):
             if required:
                 raise HTTPException(status_code=401, detail="La sesión ha caducado")
             return None
+        last_seen = int(session.get("lastSeenAt", session.get("createdAt", 0)) or 0)
+        if now - last_seen > SESSION_IDLE_TIMEOUT_SECONDS:
+            # 15 minuts sense activitat: la sessió es tanca encara que
+            # l'usuari hagi sortit sense prémer «Cerrar sesión».
+            sessions.pop(_session_hash(token), None)
+            _write_json(SESSIONS_FILE, sessions)
+            if required:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Sesión cerrada por inactividad; inicia sesión de nuevo",
+                )
+            return None
         user = _find_user(_read_users(), session.get("callsign", ""))
         if user and user.get("active", True):
-            last_seen = int(session.get("lastSeenAt", session.get("createdAt", 0)) or 0)
-            if now - last_seen >= PRESENCE_WRITE_INTERVAL_SECONDS:
+            # El batec automàtic de presència (/api/health sense capçalera
+            # d'activitat) no allarga la sessió: només ho fa l'activitat
+            # real de l'usuari a la pàgina o qualsevol altra acció.
+            is_activity = (
+                request.headers.get("x-callbook-activity") == "1"
+                or request.url.path != "/api/health"
+            )
+            if is_activity and now - last_seen >= PRESENCE_WRITE_INTERVAL_SECONDS:
                 session["lastSeenAt"] = now
                 sessions[_session_hash(token)] = session
                 _write_json(SESSIONS_FILE, sessions)
@@ -990,7 +1009,7 @@ def _band_name(frequency):
 def export_adif(request: Request):
     user = _current_user(request)
     contacts = _own_contacts(user["callsign"])
-    adif = "CallBook ADIF export v5.8.6\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
+    adif = "CallBook ADIF export v5.8.7\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
     for contact in contacts:
         full_name = " ".join(
             part for part in (contact.get("qra"), contact.get("name")) if part
@@ -1083,7 +1102,7 @@ def _qrz_login():
     try:
         response = requests.get(
             "https://xmldata.qrz.com/xml/current/",
-            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.8.6"},
+            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.8.7"},
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
