@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.8.5</title>
+<title>CallBook EA3GNF v5.8.6</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -255,7 +255,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.8.5</span>
+      <span class="version">v5.8.6</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -264,6 +264,7 @@
       <div class="stat-pill"><strong id="statCities">0</strong> <span data-i18n="ciudades">ciudades</span></div>
       <div class="stat-pill"><strong id="statOps">0</strong> <span data-i18n="ops">ops</span></div>
       <div class="stat-pill" id="statDist" style="display:none;"><strong id="statDistVal">-</strong> <span data-i18n="kmMax">km max</span></div>
+      <div class="stat-pill" id="statUsers" style="display:none;" title="Usuarios registrados y conectados ahora">👥 <strong id="statRegisteredUsers">0</strong> registrados · 🟢 <strong id="statConnectedUsers">0</strong> conectados</div>
     </div>
     <div class="header-actions">
       <div class="operator-box" title="Tu indicativo">
@@ -282,7 +283,7 @@
       <button class="icon-btn" id="helpBtn" aria-label="Ayuda" title="Ayuda">❓</button>
       <button class="icon-btn" id="themeToggle" aria-label="Cambiar tema" title="Tema">🌙</button>
       <span class="config-wrap"><button class="icon-btn" id="configBtn" aria-label="Configuración" title="Config">⚙️</button><span class="pending-badge" id="pendingBadge">0</span></span>
-      <button class="icon-btn" id="logoutBtn" aria-label="Cerrar sesión" title="Cerrar sesión">🚪</button>
+      <button class="small-btn" id="logoutBtn" aria-label="Cerrar sesión" title="Cerrar sesión en este equipo" style="padding:9px 14px; font-size:.85rem;">🚪 Cerrar sesión</button>
     </div>
   </div>
 </header>
@@ -441,6 +442,8 @@
       <button type="button" class="small-btn" id="changePasswordBtn" style="padding:10px 14px;">Cambiar</button>
     </div>
     <div id="adminSection" style="display:none;">
+      <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Usuarios registrados y conectados</h3>
+      <div id="adminPresence" style="padding:12px;background:var(--surface-alt);border-radius:12px;font-size:.9rem;border:1px solid var(--border);line-height:1.6;">Comprobando...</div>
       <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Solicitudes de acceso <span id="pendingCount"></span></h3>
       <div id="adminRequests"><p style="font-size:.88rem;color:var(--text-muted);">Sin solicitudes pendientes.</p></div>
       <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Usuarios (administrador)</h3>
@@ -466,7 +469,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.8.5</h2>
+    <h2>📖 CallBook v5.8.6</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -493,7 +496,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.8.5');
+console.log('CallBook v5.8.6');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -718,6 +721,27 @@ function geocodeCity(city){
   return fetch('/api/geocode?city='+encodeURIComponent(city)).then(r=>{ if(!r.ok) return null; return r.json(); }).then(d=>{ if(!d||typeof d.lat!=='number') return null; return d; }).catch(()=>null);
 }
 
+function updatePresence(data){
+  const pill=document.getElementById('statUsers');
+  const box=document.getElementById('adminPresence');
+  const isAdmin=!!(data && data.user && data.user.role==='admin' && typeof data.registeredUsers==='number');
+  if(pill) pill.style.display=isAdmin?'flex':'none';
+  if(!isAdmin) return;
+  document.getElementById('statRegisteredUsers').textContent=data.registeredUsers;
+  document.getElementById('statConnectedUsers').textContent=data.connectedUsers || 0;
+  if(box){
+    const connected=(data.connectedCallsigns||[]).join(', ') || 'ninguno';
+    box.innerHTML='👥 <b>'+data.registeredUsers+'</b> usuarios registrados'+
+      (typeof data.activeUsers==='number' && data.activeUsers!==data.registeredUsers ? ' ('+data.activeUsers+' activos)' : '')+
+      '<br>🟢 <b>'+(data.connectedUsers||0)+'</b> conectados ahora: '+connected+
+      '<br><span style="color:var(--text-muted);font-size:.82rem;">Se cuenta como conectado quien ha tenido actividad en los últimos 2 minutos.</span>';
+  }
+}
+let presenceTimer=null;
+function startPresenceHeartbeat(){
+  if(presenceTimer) return;
+  presenceTimer=setInterval(()=>{ if(currentUser && !document.hidden) checkServer(); },30000);
+}
 async function checkServer(){
   try{
     const data=await apiFetch('/api/health');
@@ -732,6 +756,7 @@ async function checkServer(){
     document.getElementById('qrzStatus').textContent=data.authenticated?(data.qrzConfigured?'✅ configurado':'❌ falta QRZ_USER en .env'):'-';
     document.getElementById('syncBtn').classList.toggle('sync-on',!!data.authenticated);
     updatePendingBadge(data.pendingRegistrations || 0);
+    updatePresence(data);
     return data;
   }catch(e){
     document.getElementById('serverStatus').textContent='● sin servidor';
@@ -808,6 +833,7 @@ document.getElementById('authSwitch').addEventListener('click',()=>{
 function hideAuth(){ document.getElementById('authOverlay').classList.remove('visible'); }
 async function enterApp(user){
   currentUser=user;
+  startPresenceHeartbeat();
   hideAuth();
   applyCurrentUser();
   await checkServer();
@@ -855,7 +881,7 @@ document.getElementById('authForm').addEventListener('submit',async function(e){
 });
 document.getElementById('logoutBtn').addEventListener('click',async ()=>{
   try{ await apiJson('/api/logout','POST',{}); }catch(e){}
-  currentUser=null; contacts=[]; render(); showAuth(false);
+  currentUser=null; contacts=[]; updatePresence(null); render(); showAuth(false);
 });
 
 let map=null, markerCluster=null;
@@ -1522,7 +1548,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.8.5 listo');
+console.log('CallBook v5.8.6 listo');
 </script>
 </body>
 </html>

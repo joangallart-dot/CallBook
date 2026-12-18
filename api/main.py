@@ -20,10 +20,10 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 load_dotenv()
 
-VERSION = "5.8.5"
+VERSION = "5.8.6"
 QRZ_USER = os.getenv("QRZ_USER", "").strip()
 QRZ_PASS = os.getenv("QRZ_PASS", "").strip()
-USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.8.5").strip() or "CallBook/5.8.5"
+USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.8.6").strip() or "CallBook/5.8.6"
 GEOCODER_URL = os.getenv(
     "GEOCODER_URL", "https://nominatim.openstreetmap.org/search"
 ).strip()
@@ -37,6 +37,8 @@ REGISTRATION_FILE = Path(
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").strip().lower() in ("1", "true", "yes")
 SESSION_COOKIE = "callbook_session"
 SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+PRESENCE_WINDOW_SECONDS = 120
+PRESENCE_WRITE_INTERVAL_SECONDS = 20
 PASSWORD_ITERATIONS = 600_000
 REGISTRATION_TTL_SECONDS = 30 * 24 * 60 * 60
 MAX_PENDING_REGISTRATIONS = 100
@@ -249,9 +251,12 @@ def _create_session(response, callsign, request):
             for key, value in sessions.items()
             if isinstance(value, dict) and int(value.get("expiresAt", 0)) > now
         }
+        # Cada equip/navegador té la seva sessió: entrar des d'un altre
+        # equip no tanca ni bloqueja la sessió anterior.
         sessions[_session_hash(token)] = {
             "callsign": callsign,
             "createdAt": now,
+            "lastSeenAt": now,
             "expiresAt": now + SESSION_TTL_SECONDS,
         }
         _write_json(SESSIONS_FILE, sessions)
@@ -281,11 +286,45 @@ def _current_user(request, required=True):
                 raise HTTPException(status_code=401, detail="La sesión ha caducado")
             return None
         user = _find_user(_read_users(), session.get("callsign", ""))
+        if user and user.get("active", True):
+            last_seen = int(session.get("lastSeenAt", session.get("createdAt", 0)) or 0)
+            if now - last_seen >= PRESENCE_WRITE_INTERVAL_SECONDS:
+                session["lastSeenAt"] = now
+                sessions[_session_hash(token)] = session
+                _write_json(SESSIONS_FILE, sessions)
     if not user or not user.get("active", True):
         if required:
             raise HTTPException(status_code=401, detail="Usuario no activo")
         return None
     return user
+
+
+def _presence_stats(users, sessions, now=None):
+    """Usuaris registrats i connectats ara (activitat en els últims 2 min)."""
+    now = int(time.time()) if now is None else int(now)
+    active_callsigns = {
+        user.get("callsign")
+        for user in users
+        if user.get("active", True) and user.get("callsign")
+    }
+    connected = sorted(
+        {
+            session.get("callsign")
+            for session in sessions.values()
+            if isinstance(session, dict)
+            and session.get("callsign") in active_callsigns
+            and int(session.get("expiresAt", 0)) > now
+            and now
+            - int(session.get("lastSeenAt", session.get("createdAt", 0)) or 0)
+            <= PRESENCE_WINDOW_SECONDS
+        }
+    )
+    return {
+        "registeredUsers": len(users),
+        "activeUsers": len(active_callsigns),
+        "connectedUsers": len(connected),
+        "connectedCallsigns": connected,
+    }
 
 
 def _require_admin(request):
@@ -295,15 +334,29 @@ def _require_admin(request):
     return user
 
 
+def _login_rate_key(request, callsign):
+    return (_client_ip(request), callsign)
+
+
 def _check_login_rate(request, callsign):
+    # Només compten els intents fallits. Abans també comptaven les entrades
+    # correctes, i entrar/tancar diverses vegades (o canviar d'equip des de
+    # la mateixa IP) podia bloquejar l'accés durant 15 minuts.
     now = time.time()
-    client = _client_ip(request)
-    key = (client, callsign)
+    key = _login_rate_key(request, callsign)
     attempts = [stamp for stamp in _login_attempts.get(key, []) if now - stamp < 15 * 60]
+    _login_attempts[key] = attempts
     if len(attempts) >= 10:
         raise HTTPException(status_code=429, detail="Demasiados intentos; espera unos minutos")
-    attempts.append(now)
-    _login_attempts[key] = attempts
+
+
+def _record_login_failure(request, callsign):
+    key = _login_rate_key(request, callsign)
+    _login_attempts.setdefault(key, []).append(time.time())
+
+
+def _clear_login_failures(request, callsign):
+    _login_attempts.pop(_login_rate_key(request, callsign), None)
 
 
 def _check_registration_rate(request):
@@ -366,6 +419,7 @@ def health(request: Request):
                     1 for item in _read_registration_requests()
                     if item.get("status") == "pending"
                 )
+                result.update(_presence_stats(_read_users(), _read_sessions()))
     return result
 
 
@@ -410,7 +464,9 @@ async def login(request: Request):
                 detail="Tu solicitud fue rechazada; contacta con el administrador",
             )
     if not user or not user.get("active", True) or not _check_password(user, password):
+        _record_login_failure(request, callsign)
         raise HTTPException(status_code=401, detail="Indicativo o contraseña incorrectos")
+    _clear_login_failures(request, callsign)
     response = JSONResponse({"ok": True, "user": _public_user(user)})
     _create_session(response, callsign, request)
     return response
@@ -934,7 +990,7 @@ def _band_name(frequency):
 def export_adif(request: Request):
     user = _current_user(request)
     contacts = _own_contacts(user["callsign"])
-    adif = "CallBook ADIF export v5.8.5\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
+    adif = "CallBook ADIF export v5.8.6\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
     for contact in contacts:
         full_name = " ".join(
             part for part in (contact.get("qra"), contact.get("name")) if part
@@ -1027,7 +1083,7 @@ def _qrz_login():
     try:
         response = requests.get(
             "https://xmldata.qrz.com/xml/current/",
-            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.8.5"},
+            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.8.6"},
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
