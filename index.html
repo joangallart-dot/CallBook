@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.4</title>
+<title>CallBook EA3GNF v5.9.5</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -164,14 +164,15 @@
   .map-legend { background: var(--surface); border-radius: var(--radius-lg); padding:12px 16px; margin-top:14px; display:flex; flex-wrap:wrap; gap:10px 18px; font-size:.8rem; color:var(--text-muted); box-shadow: var(--shadow-sm); border:1px solid var(--border); }
   .map-legend .dot { width:10px; height:10px; border-radius:50%; }
   /* Dialogs modernos */
-  dialog { border:none; border-radius: 20px; padding:0; max-width:640px; width:92%; background: var(--surface); color:var(--text); box-shadow: var(--shadow-lg); overflow:hidden; animation: dialogIn .25s ease; }
+  dialog { border:none; border-radius: 20px; padding:0; max-width:640px; width:92%; max-height:92dvh; background: var(--surface); color:var(--text); box-shadow: var(--shadow-lg); overflow:hidden; animation: dialogIn .25s ease; }
+  dialog[open] { display:flex; flex-direction:column; }
   dialog::backdrop { background: rgba(15,23,42,0.48); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   @keyframes dialogIn { from { opacity:0; transform: translateY(16px) scale(.98); } to { opacity:1; transform: translateY(0) scale(1); } }
   .dialog-head { padding:20px 24px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; }
   .dialog-head h2 { margin:0; font-size:1.15rem; font-weight:700; letter-spacing:-0.02em; display:flex; align-items:center; gap:10px; }
   .dialog-head .close-x { background: var(--surface-alt); border:1px solid var(--border); width:36px; height:36px; border-radius: var(--radius-full); display:grid; place-items:center; cursor:pointer; font-size:1.1rem; transition: all .15s; }
   .dialog-head .close-x:hover { background: var(--surface-hover); }
-  .dialog-body { padding:20px 24px; }
+  .dialog-body { padding:20px 24px; overflow-y:auto; min-height:0; flex:1; scrollbar-width:thin; }
   .dialog-foot { padding:16px 24px 20px; display:flex; justify-content:flex-end; gap:10px; background: var(--surface-alt); border-top:1px solid var(--border); }
   .qso-form { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
   .qso-form .full { grid-column: 1 / -1; }
@@ -208,7 +209,7 @@
   [data-theme="dark"] .auth-error { background:#3a1a1a; color:#fca5a5; }
   .admin-user { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.88rem; }
   .admin-user:last-child { border-bottom:none; }
-  .admin-user .grow { flex:1; min-width:0; }
+  .admin-user .grow { flex:1 1 170px; min-width:150px; }
   .small-btn { border:1px solid var(--border); background:var(--surface-alt); color:var(--text); border-radius:999px; padding:5px 10px; cursor:pointer; font-size:.78rem; font-weight:600; }
   .small-btn:hover { border-color:var(--accent); color:var(--accent); }
   .auth-switch { width:100%; margin-top:14px; border:none; background:transparent; color:var(--accent); font-weight:700; cursor:pointer; font-size:.92rem; }
@@ -265,7 +266,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.4</span>
+      <span class="version">v5.9.5</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -495,7 +496,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.4</h2>
+    <h2>📖 CallBook v5.9.5</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -522,7 +523,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.4');
+console.log('CallBook v5.9.5');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -867,7 +868,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.4';
+  document.title='CallBook EA3GNF v5.9.5';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1734,7 +1735,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.4 listo');
+console.log('CallBook v5.9.5 listo');
 </script>
 </body>
 </html>
