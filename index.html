@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.1</title>
+<title>CallBook EA3GNF v5.9.2</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -220,6 +220,11 @@
   .config-wrap { position:relative; display:inline-flex; }
   .pending-badge { position:absolute; top:-5px; right:-5px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--danger); color:white; font-size:.68rem; font-weight:800; display:none; place-items:center; border:2px solid var(--surface); z-index:2; }
   .pending-badge.visible { display:grid; }
+  .pending-banner { display:none; margin:0 0 14px; padding:14px 18px; border-radius:14px; background:#dc2626; color:#fff; font-weight:800; font-size:1rem; cursor:pointer; align-items:center; gap:12px; box-shadow:0 8px 24px rgba(220,38,38,.35); }
+  .pending-banner.visible { display:flex; animation:pendingPulse 1s ease-in-out infinite; }
+  .pending-banner .grow { flex:1; }
+  .pending-banner button { background:rgba(255,255,255,.2); color:#fff; border:1px solid rgba(255,255,255,.6); border-radius:999px; padding:6px 14px; font-weight:700; cursor:pointer; }
+  @keyframes pendingPulse { 0%,100% { transform:scale(1); filter:brightness(1); } 50% { transform:scale(1.015); filter:brightness(1.25); } }
   @media (max-width: 900px) {
     .header-top { gap:12px; }
     .stats-block { order:3; width:100%; margin-left:0; }
@@ -260,7 +265,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.1</span>
+      <span class="version">v5.9.2</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -293,6 +298,11 @@
     </div>
   </div>
 </header>
+<div class="pending-banner" id="pendingBanner" role="alert">
+  <span style="font-size:1.4rem;">🔔</span>
+  <span class="grow" id="pendingBannerText">Solicitudes de acceso pendientes</span>
+  <button type="button" id="pendingMuteBtn">🔇 Silenciar</button>
+</div>
 
 <input type="file" id="importFile" accept=".json,.adi,.adif" style="display:none;">
 
@@ -483,7 +493,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.1</h2>
+    <h2>📖 CallBook v5.9.2</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -510,7 +520,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.1');
+console.log('CallBook v5.9.2');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -830,6 +840,33 @@ async function loadFromServer(showMessage=false){
     return false;
   }
 }
+let pingTimer=null, alertAudioCtx=null, alertMutedFor=0;
+function unlockAlertAudio(){
+  try{
+    if(!alertAudioCtx) alertAudioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(alertAudioCtx.state==='suspended') alertAudioCtx.resume();
+  }catch(e){}
+}
+document.addEventListener('pointerdown',unlockAlertAudio);
+document.addEventListener('keydown',unlockAlertAudio);
+function playPing(){
+  if(!alertAudioCtx || alertAudioCtx.state!=='running') return;
+  const t0=alertAudioCtx.currentTime;
+  [880,1320].forEach((freq,i)=>{
+    const osc=alertAudioCtx.createOscillator(), gain=alertAudioCtx.createGain();
+    osc.type='sine'; osc.frequency.value=freq;
+    gain.gain.setValueAtTime(0.0001,t0+i*0.18);
+    gain.gain.exponentialRampToValueAtTime(0.25,t0+i*0.18+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.18+0.16);
+    osc.connect(gain); gain.connect(alertAudioCtx.destination);
+    osc.start(t0+i*0.18); osc.stop(t0+i*0.18+0.18);
+  });
+  if(navigator.vibrate) navigator.vibrate(120);
+}
+function stopPing(){
+  if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
+  document.title='CallBook EA3GNF v5.9.2';
+}
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
   const badge=document.getElementById('pendingBadge');
@@ -839,7 +876,29 @@ function updatePendingBadge(count){
   if(label) label.textContent=pendingRegistrations?'('+pendingRegistrations+' pendientes)':'';
   const configBtn=document.getElementById('configBtn');
   if(configBtn) configBtn.title=pendingRegistrations?('Configuración: '+pendingRegistrations+' solicitudes pendientes'):'Config';
+  const banner=document.getElementById('pendingBanner');
+  const show=pendingRegistrations>0 && canApprove();
+  if(banner){
+    banner.classList.toggle('visible',show);
+    document.getElementById('pendingBannerText').textContent=
+      '🔔 '+pendingRegistrations+' solicitud(es) de acceso pendiente(s) de aprobar — pulsa aquí para verlas';
+  }
+  if(!show){ stopPing(); alertMutedFor=0; return; }
+  if(pendingRegistrations>alertMutedFor && !pingTimer){
+    playPing();
+    document.title='🔔 ('+pendingRegistrations+') CallBook — solicitudes pendientes';
+    pingTimer=setInterval(playPing,4000);
+  }
 }
+document.getElementById('pendingBanner').addEventListener('click',()=>{
+  alertMutedFor=pendingRegistrations; stopPing();
+  document.getElementById('configBtn').click();
+});
+document.getElementById('pendingMuteBtn').addEventListener('click',e=>{
+  e.stopPropagation();
+  alertMutedFor=pendingRegistrations; stopPing();
+  showToast('Aviso silenciado; la banda roja seguirá visible hasta aprobar o rechazar','ok');
+});
 function setAuthMode(mode){
   authMode=setupRequired?'setup':mode;
   const isSetup=authMode==='setup';
@@ -1642,7 +1701,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.1 listo');
+console.log('CallBook v5.9.2 listo');
 </script>
 </body>
 </html>
