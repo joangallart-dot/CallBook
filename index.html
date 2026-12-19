@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.3</title>
+<title>CallBook EA3GNF v5.9.4</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -206,7 +206,7 @@
   .auth-card .btn-primary { width:100%; justify-content:center; margin-top:22px; padding:12px 18px; }
   .auth-error { display:none; margin-top:14px; padding:10px 12px; border-radius:10px; background:#fef2f2; color:#b91c1c; font-size:.88rem; }
   [data-theme="dark"] .auth-error { background:#3a1a1a; color:#fca5a5; }
-  .admin-user { display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.88rem; }
+  .admin-user { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.88rem; }
   .admin-user:last-child { border-bottom:none; }
   .admin-user .grow { flex:1; min-width:0; }
   .small-btn { border:1px solid var(--border); background:var(--surface-alt); color:var(--text); border-radius:999px; padding:5px 10px; cursor:pointer; font-size:.78rem; font-weight:600; }
@@ -265,7 +265,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.3</span>
+      <span class="version">v5.9.4</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -465,6 +465,8 @@
       <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Usuarios y roles</h3>
       <div id="adminUsers"></div>
       <div id="createUserBlock">
+      <h3 style="margin:22px 0 4px; font-size:.9rem; color:var(--accent);">Añadir un usuario nuevo</h3>
+      <p style="font-size:.85rem;color:var(--text-muted);margin:0 0 4px;">Alta manual: crea la cuenta tú mismo con una contraseña temporal y el rol que elijas. Para modificar un usuario existente, edita su nombre o locator en la lista de arriba y pulsa «Guardar».</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;">
         <input type="text" id="newUserCallsign" placeholder="Indicativo" maxlength="15" style="padding:10px;border-radius:10px;border:1px solid var(--border);text-transform:uppercase;">
         <input type="text" id="newUserName" placeholder="Nombre" maxlength="120" style="padding:10px;border-radius:10px;border:1px solid var(--border);">
@@ -493,7 +495,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.3</h2>
+    <h2>📖 CallBook v5.9.4</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -520,7 +522,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.3');
+console.log('CallBook v5.9.4');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -865,7 +867,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.3';
+  document.title='CallBook EA3GNF v5.9.4';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1118,6 +1120,28 @@ async function loadAdminUsers(){
       row.className='admin-user';
       row.innerHTML='<div class="grow"><strong>'+escapeHtml(user.callsign)+'</strong> '+(user.displayName?'· '+escapeHtml(user.displayName):'')+'<br><span style="color:var(--text-muted);font-size:.78rem;">'+escapeHtml(roleLabel(user.role))+(user.active?'':' · desactivado')+(user.locator?' · '+escapeHtml(user.locator):'')+'</span></div>';
       if(currentUser.role==='admin'){
+        const editBox=document.createElement('div');
+        editBox.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;';
+        const nameInput=document.createElement('input');
+        nameInput.type='text'; nameInput.value=user.displayName||''; nameInput.placeholder='Nombre';
+        nameInput.maxLength=120; nameInput.title='Nombre de '+user.callsign;
+        nameInput.style.cssText='padding:7px 9px;border-radius:8px;border:1px solid var(--border);width:130px;';
+        const locInput=document.createElement('input');
+        locInput.type='text'; locInput.value=user.locator||''; locInput.placeholder='Locator';
+        locInput.maxLength=10; locInput.title='Locator de '+user.callsign;
+        locInput.style.cssText='padding:7px 9px;border-radius:8px;border:1px solid var(--border);width:85px;text-transform:uppercase;';
+        const saveBtn=document.createElement('button');
+        saveBtn.type='button'; saveBtn.className='small-btn'; saveBtn.textContent='💾 Guardar';
+        saveBtn.addEventListener('click',async ()=>{
+          try{
+            await apiJson('/api/admin/users/'+encodeURIComponent(user.callsign)+'/profile','POST',
+              {displayName:nameInput.value.trim(),locator:locInput.value.trim().toUpperCase()});
+            showToast('Datos de '+user.callsign+' actualizados','ok');
+            await loadAdminUsers();
+          }catch(e){ showToast(e.message,'error'); }
+        });
+        editBox.appendChild(nameInput); editBox.appendChild(locInput); editBox.appendChild(saveBtn);
+        row.appendChild(editBox);
         const roleSelect=document.createElement('select');
         roleSelect.className='small-btn'; roleSelect.title='Rol de '+user.callsign;
         for(const value of ['user','collaborator','control','admin']){
@@ -1710,7 +1734,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.3 listo');
+console.log('CallBook v5.9.4 listo');
 </script>
 </body>
 </html>

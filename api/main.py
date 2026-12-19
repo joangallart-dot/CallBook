@@ -20,10 +20,10 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 load_dotenv()
 
-VERSION = "5.9.3"
+VERSION = "5.9.4"
 QRZ_USER = os.getenv("QRZ_USER", "").strip()
 QRZ_PASS = os.getenv("QRZ_PASS", "").strip()
-USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.3").strip() or "CallBook/5.9.3"
+USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.4").strip() or "CallBook/5.9.4"
 GEOCODER_URL = os.getenv(
     "GEOCODER_URL", "https://nominatim.openstreetmap.org/search"
 ).strip()
@@ -821,6 +821,27 @@ async def admin_set_role(callsign: str, request: Request):
     return {"ok": True, "user": _public_user(user)}
 
 
+@app.post("/api/admin/users/{callsign}/profile")
+async def admin_update_profile(callsign: str, request: Request):
+    """L'administrador pot corregir el nom i el locator d'un usuari."""
+    _require_admin(request)
+    payload = await _json_body(request)
+    callsign = _normalise_account(callsign)
+    display_name = str(payload.get("displayName", "")).strip()[:120]
+    locator = str(payload.get("locator", "")).strip().upper()
+    if locator and not LOCATOR_RE.match(locator):
+        raise HTTPException(status_code=422, detail="Locator no válido")
+    with _lock:
+        users = _read_users()
+        user = _find_user(users, callsign)
+        if not user:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        user["displayName"] = display_name
+        user["locator"] = locator
+        _write_json(USERS_FILE, users)
+    return {"ok": True, "user": _public_user(user)}
+
+
 # ---------------------------------------------------------------------------
 # Contactes compartits, propietat individual
 # ---------------------------------------------------------------------------
@@ -1059,7 +1080,7 @@ def _band_name(frequency):
 def export_adif(request: Request):
     user = _current_user(request)
     contacts = _own_contacts(user["callsign"])
-    adif = "CallBook ADIF export v5.9.3\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
+    adif = "CallBook ADIF export v5.9.4\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
     for contact in contacts:
         full_name = " ".join(
             part for part in (contact.get("qra"), contact.get("name")) if part
@@ -1152,7 +1173,7 @@ def _qrz_login():
     try:
         response = requests.get(
             "https://xmldata.qrz.com/xml/current/",
-            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.3"},
+            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.4"},
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
