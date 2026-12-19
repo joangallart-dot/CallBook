@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.8.7</title>
+<title>CallBook EA3GNF v5.9.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -255,7 +255,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.8.7</span>
+      <span class="version">v5.9.0</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -446,15 +446,23 @@
       <div id="adminPresence" style="padding:12px;background:var(--surface-alt);border-radius:12px;font-size:.9rem;border:1px solid var(--border);line-height:1.6;">Comprobando...</div>
       <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Solicitudes de acceso <span id="pendingCount"></span></h3>
       <div id="adminRequests"><p style="font-size:.88rem;color:var(--text-muted);">Sin solicitudes pendientes.</p></div>
-      <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Usuarios (administrador)</h3>
+      <h3 style="margin:22px 0 8px; font-size:.9rem; color:var(--accent);">Usuarios y roles</h3>
       <div id="adminUsers"></div>
+      <div id="createUserBlock">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;">
         <input type="text" id="newUserCallsign" placeholder="Indicativo" maxlength="15" style="padding:10px;border-radius:10px;border:1px solid var(--border);text-transform:uppercase;">
         <input type="text" id="newUserName" placeholder="Nombre" maxlength="120" style="padding:10px;border-radius:10px;border:1px solid var(--border);">
         <input type="text" id="newUserLocator" placeholder="Locator" maxlength="10" style="padding:10px;border-radius:10px;border:1px solid var(--border);text-transform:uppercase;">
         <input type="password" id="newUserPassword" placeholder="Contraseña temporal" autocomplete="new-password" minlength="8" style="padding:10px;border-radius:10px;border:1px solid var(--border);">
+        <select id="newUserRole" style="grid-column:1/-1;padding:10px;border-radius:10px;border:1px solid var(--border);">
+          <option value="user">Usuario — solo sus contactos</option>
+          <option value="collaborator">Colaborador — modifica los datos, no los permisos</option>
+          <option value="control">Control — ve usuarios/conectados y aprueba accesos</option>
+          <option value="admin">Administrador — acceso total</option>
+        </select>
       </div>
       <button type="button" class="btn-primary accent" id="createUserBtn" style="margin-top:12px;">Crear usuario</button>
+      </div>
     </div>
     <h3 style="margin:18px 0 8px; font-size:.9rem; color:var(--accent);">NAS / Servidor</h3>
     <div style="margin-top:12px;padding:12px;background:var(--surface-alt);border-radius:12px;font-size:.85rem;border:1px solid var(--border);">
@@ -469,7 +477,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.8.7</h2>
+    <h2>📖 CallBook v5.9.0</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -496,7 +504,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.8.7');
+console.log('CallBook v5.9.0');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -589,6 +597,9 @@ let qsoDialog = null;
 
 function getOperator(){ return currentUser ? currentUser.callsign : ''; }
 function getOperatorGrid(){ return currentUser ? String(currentUser.locator||'').trim().toUpperCase() : ''; }
+const ROLE_LABELS={admin:'Administrador',control:'Control',collaborator:'Colaborador',user:'Usuario'};
+function roleLabel(role){ return ROLE_LABELS[role]||'Usuario'; }
+function canApprove(){ return !!currentUser && (currentUser.role==='admin'||currentUser.role==='control'); }
 
 async function apiFetch(path, options={}){
   const response=await fetch(path,{credentials:'same-origin',...options});
@@ -705,7 +716,7 @@ function render(){
         <td>${c.operator?'<span class="op-badge">'+escapeHtml(c.operator)+'</span>':''}</td>
         <td style="white-space:nowrap;">${escapeHtml(c.contactDate||'')}${c.timeOn?' <span style="color:var(--text-muted);">'+escapeHtml(c.timeOn)+' UTC</span>':''}</td>
         <td>${notesHtml}</td>
-        <td>${c.mine?'<div class="actions"><button data-action="edit" data-id="'+escapeAttr(c.id)+'" title="Editar mi QSO">✏️</button><button class="danger" data-action="delete" data-id="'+escapeAttr(c.id)+'" title="Borrar mi QSO">🗑️</button></div>':'<span title="QSO de '+escapeAttr(c.operator)+': solo lectura" style="color:var(--text-soft);">🔒</span>'}</td>`;
+        <td>${c.canEdit?'<div class="actions"><button data-action="edit" data-id="'+escapeAttr(c.id)+'" title="Editar mi QSO">✏️</button><button class="danger" data-action="delete" data-id="'+escapeAttr(c.id)+'" title="Borrar mi QSO">🗑️</button></div>':'<span title="QSO de '+escapeAttr(c.operator)+': solo lectura" style="color:var(--text-soft);">🔒</span>'}</td>`;
       tbody.appendChild(tr);
     }
   }
@@ -731,7 +742,7 @@ function geocodeCity(city){
 function updatePresence(data){
   const pill=document.getElementById('statUsers');
   const box=document.getElementById('adminPresence');
-  const isAdmin=!!(data && data.user && data.user.role==='admin' && typeof data.registeredUsers==='number');
+  const isAdmin=!!(data && data.user && (data.user.role==='admin'||data.user.role==='control') && typeof data.registeredUsers==='number');
   if(pill) pill.style.display=isAdmin?'flex':'none';
   if(!isAdmin) return;
   document.getElementById('statRegisteredUsers').textContent=data.registeredUsers;
@@ -896,7 +907,7 @@ document.getElementById('authForm').addEventListener('submit',async function(e){
     const data=await apiJson(authMode==='setup'?'/api/setup':'/api/login','POST',payload);
     document.getElementById('authPassword').value='';
     await enterApp(data.user);
-    if(data.user.role==='admin' && pendingRegistrations>0){
+    if((data.user.role==='admin'||data.user.role==='control') && pendingRegistrations>0){
       showToast('Tienes '+pendingRegistrations+' solicitud(es) de acceso pendiente(s) en Configuración','ok');
     }
   }catch(err){
@@ -965,8 +976,11 @@ function applyCurrentUser(){
   document.getElementById('titleOperator').textContent=currentUser.callsign;
   document.getElementById('cfgOperator').value=currentUser.callsign;
   document.getElementById('cfgGrid').value=currentUser.locator||'';
-  document.getElementById('adminSection').style.display=currentUser.role==='admin'?'block':'none';
-  if(currentUser.role==='admin'){ loadAdminUsers(); loadRegistrationRequests(); }
+  document.getElementById('adminSection').style.display=canApprove()?'block':'none';
+  document.getElementById('createUserBlock').style.display=currentUser.role==='admin'?'block':'none';
+  document.getElementById('addQsoBtn').style.display=currentUser.role==='control'?'none':'';
+  document.getElementById('importBtn').style.display=currentUser.role==='control'?'none':'';
+  if(canApprove()){ loadAdminUsers(); loadRegistrationRequests(); }
   render();
 }
 let profileTimer=null;
@@ -990,14 +1004,31 @@ function initOperator(){
 }
 async function loadAdminUsers(){
   const box=document.getElementById('adminUsers');
-  if(!currentUser || currentUser.role!=='admin') return;
+  if(!canApprove()) return;
   try{
     const data=await apiFetch('/api/admin/users');
     box.innerHTML='';
     for(const user of data.users){
       const row=document.createElement('div');
       row.className='admin-user';
-      row.innerHTML='<div class="grow"><strong>'+escapeHtml(user.callsign)+'</strong> '+(user.displayName?'· '+escapeHtml(user.displayName):'')+'<br><span style="color:var(--text-muted);font-size:.78rem;">'+escapeHtml(user.role)+(user.active?'':' · desactivado')+(user.locator?' · '+escapeHtml(user.locator):'')+'</span></div>';
+      row.innerHTML='<div class="grow"><strong>'+escapeHtml(user.callsign)+'</strong> '+(user.displayName?'· '+escapeHtml(user.displayName):'')+'<br><span style="color:var(--text-muted);font-size:.78rem;">'+escapeHtml(roleLabel(user.role))+(user.active?'':' · desactivado')+(user.locator?' · '+escapeHtml(user.locator):'')+'</span></div>';
+      if(currentUser.role==='admin'){
+        const roleSelect=document.createElement('select');
+        roleSelect.className='small-btn'; roleSelect.title='Rol de '+user.callsign;
+        for(const value of ['user','collaborator','control','admin']){
+          const option=document.createElement('option'); option.value=value; option.textContent=roleLabel(value);
+          if(user.role===value) option.selected=true;
+          roleSelect.appendChild(option);
+        }
+        roleSelect.addEventListener('change',async ()=>{
+          try{
+            await apiJson('/api/admin/users/'+encodeURIComponent(user.callsign)+'/role','POST',{role:roleSelect.value});
+            showToast(user.callsign+' ahora es '+roleLabel(roleSelect.value),'ok');
+            await loadAdminUsers();
+          }catch(e){ showToast(e.message,'error'); roleSelect.value=user.role; }
+        });
+        row.appendChild(roleSelect);
+      }
       const reset=document.createElement('button'); reset.type='button'; reset.className='small-btn'; reset.textContent='Contraseña';
       reset.addEventListener('click',async ()=>{
         const password=prompt('Nueva contraseña temporal para '+user.callsign+' (mínimo 8 caracteres)');
@@ -1010,13 +1041,13 @@ async function loadAdminUsers(){
         try{ await apiJson('/api/admin/users/'+encodeURIComponent(user.callsign)+'/active','POST',{active:!user.active}); await loadAdminUsers(); }
         catch(e){ showToast(e.message,'error'); }
       });
-      row.appendChild(reset); row.appendChild(toggle); box.appendChild(row);
+      if(currentUser.role==='admin'){ row.appendChild(reset); row.appendChild(toggle); } box.appendChild(row);
     }
   }catch(e){ box.textContent='No se pudieron cargar los usuarios: '+e.message; }
 }
 async function loadRegistrationRequests(){
   const box=document.getElementById('adminRequests');
-  if(!currentUser || currentUser.role!=='admin') return;
+  if(!canApprove()) return;
   try{
     const data=await apiFetch('/api/admin/registration-requests');
     const requests=data.requests||[];
@@ -1067,7 +1098,8 @@ document.getElementById('createUserBtn').addEventListener('click',async ()=>{
     callsign:document.getElementById('newUserCallsign').value.trim().toUpperCase(),
     displayName:document.getElementById('newUserName').value.trim(),
     locator:document.getElementById('newUserLocator').value.trim().toUpperCase(),
-    password:document.getElementById('newUserPassword').value
+    password:document.getElementById('newUserPassword').value,
+    role:document.getElementById('newUserRole').value
   };
   try{
     await apiJson('/api/admin/users','POST',payload);
@@ -1242,7 +1274,7 @@ const savedTheme=localStorage.getItem(THEME_KEY); if(savedTheme==='dark'){ docum
 document.getElementById('helpBtn').addEventListener('click',()=>document.getElementById('helpDialog').showModal());
 document.getElementById('helpClose').addEventListener('click',()=>document.getElementById('helpDialog').close());
 document.getElementById('helpCloseX').addEventListener('click',()=>document.getElementById('helpDialog').close());
-document.getElementById('configBtn').addEventListener('click',()=>{ checkServer(); if(currentUser && currentUser.role==='admin'){ loadAdminUsers(); loadRegistrationRequests(); } document.getElementById('configDialog').showModal(); });
+document.getElementById('configBtn').addEventListener('click',()=>{ checkServer(); if(canApprove()){ loadAdminUsers(); loadRegistrationRequests(); } document.getElementById('configDialog').showModal(); });
 document.getElementById('configClose').addEventListener('click',()=>{
   document.getElementById('configDialog').close(); render();
 });
@@ -1573,7 +1605,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.8.7 listo');
+console.log('CallBook v5.9.0 listo');
 </script>
 </body>
 </html>

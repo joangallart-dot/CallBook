@@ -20,10 +20,10 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 load_dotenv()
 
-VERSION = "5.8.7"
+VERSION = "5.9.0"
 QRZ_USER = os.getenv("QRZ_USER", "").strip()
 QRZ_PASS = os.getenv("QRZ_PASS", "").strip()
-USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.8.7").strip() or "CallBook/5.8.7"
+USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.0").strip() or "CallBook/5.9.0"
 GEOCODER_URL = os.getenv(
     "GEOCODER_URL", "https://nominatim.openstreetmap.org/search"
 ).strip()
@@ -40,6 +40,7 @@ SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 SESSION_IDLE_TIMEOUT_SECONDS = 15 * 60
 PRESENCE_WINDOW_SECONDS = 120
 PRESENCE_WRITE_INTERVAL_SECONDS = 20
+ROLES = {"admin", "control", "collaborator", "user"}
 PASSWORD_ITERATIONS = 600_000
 REGISTRATION_TTL_SECONDS = 30 * 24 * 60 * 60
 MAX_PENDING_REGISTRATIONS = 100
@@ -209,7 +210,7 @@ def _public_user(user):
         "callsign": user.get("callsign", ""),
         "displayName": user.get("displayName", ""),
         "locator": user.get("locator", ""),
-        "role": user.get("role", "user"),
+        "role": user.get("role") if user.get("role") in ROLES else "user",
         "active": bool(user.get("active", True)),
         "createdAt": user.get("createdAt"),
     }
@@ -346,11 +347,27 @@ def _presence_stats(users, sessions, now=None):
     }
 
 
+def _role(user):
+    return user.get("role") if user.get("role") in ROLES else "user"
+
+
 def _require_admin(request):
     user = _current_user(request)
-    if user.get("role") != "admin":
+    if _role(user) != "admin":
         raise HTTPException(status_code=403, detail="Solo el administrador puede hacer esto")
     return user
+
+
+def _require_control_or_admin(request):
+    """Control i Administrador: veure usuaris/connectats i aprovar accessos."""
+    user = _current_user(request)
+    if _role(user) not in {"admin", "control"}:
+        raise HTTPException(status_code=403, detail="No tienes permiso para hacer esto")
+    return user
+
+
+def _can_modify_all(user):
+    return _role(user) in {"admin", "collaborator"}
 
 
 def _login_rate_key(request, callsign):
@@ -404,7 +421,7 @@ def _make_user(payload, role="user"):
         "callsign": callsign,
         "displayName": str(payload.get("displayName", "")).strip()[:120],
         "locator": locator,
-        "role": "admin" if role == "admin" else "user",
+        "role": role if role in ROLES else "user",
         "active": True,
         "createdAt": int(time.time()),
     }
@@ -432,7 +449,7 @@ def health(request: Request):
                 "user": _public_user(user),
             }
         )
-        if user.get("role") == "admin":
+        if _role(user) in {"admin", "control"}:
             with _lock:
                 result["pendingRegistrations"] = sum(
                     1 for item in _read_registration_requests()
@@ -552,7 +569,7 @@ async def register(request: Request):
 
 @app.get("/api/admin/registration-requests")
 def admin_registration_requests(request: Request):
-    _require_admin(request)
+    _require_control_or_admin(request)
     with _lock:
         requests_list = [
             _public_registration_request(item)
@@ -565,7 +582,7 @@ def admin_registration_requests(request: Request):
 
 @app.post("/api/admin/registration-requests/{callsign}/approve")
 def admin_approve_registration(callsign: str, request: Request):
-    _require_admin(request)
+    _require_control_or_admin(request)
     callsign = _normalise_account(callsign)
     with _lock:
         users = _read_users()
@@ -604,7 +621,7 @@ def admin_approve_registration(callsign: str, request: Request):
 
 @app.post("/api/admin/registration-requests/{callsign}/reject")
 def admin_reject_registration(callsign: str, request: Request):
-    _require_admin(request)
+    _require_control_or_admin(request)
     callsign = _normalise_account(callsign)
     now = int(time.time())
     with _lock:
@@ -698,7 +715,7 @@ async def change_password(request: Request):
 
 @app.get("/api/admin/users")
 def admin_users(request: Request):
-    _require_admin(request)
+    _require_control_or_admin(request)
     with _lock:
         return {"users": [_public_user(user) for user in _read_users()]}
 
@@ -707,7 +724,7 @@ def admin_users(request: Request):
 async def admin_create_user(request: Request):
     _require_admin(request)
     payload = await _json_body(request)
-    role = "admin" if payload.get("role") == "admin" else "user"
+    role = payload.get("role") if payload.get("role") in ROLES else "user"
     user = _make_user(payload, role=role)
     with _lock:
         users = _read_users()
@@ -777,6 +794,33 @@ async def admin_set_active(callsign: str, request: Request):
     return {"ok": True, "user": _public_user(user)}
 
 
+@app.post("/api/admin/users/{callsign}/role")
+async def admin_set_role(callsign: str, request: Request):
+    admin = _require_admin(request)
+    payload = await _json_body(request)
+    role = payload.get("role")
+    if role not in ROLES:
+        raise HTTPException(status_code=422, detail="Rol no válido")
+    callsign = _normalise_account(callsign)
+    if callsign == admin["callsign"] and role != "admin":
+        raise HTTPException(status_code=422, detail="No puedes quitarte el rol de administrador")
+    with _lock:
+        users = _read_users()
+        user = _find_user(users, callsign)
+        if not user:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        if _role(user) == "admin" and role != "admin":
+            active_admins = [
+                item for item in users
+                if _role(item) == "admin" and item.get("active", True)
+            ]
+            if len(active_admins) <= 1:
+                raise HTTPException(status_code=422, detail="Debe quedar al menos un administrador activo")
+        user["role"] = role
+        _write_json(USERS_FILE, users)
+    return {"ok": True, "user": _public_user(user)}
+
+
 # ---------------------------------------------------------------------------
 # Contactes compartits, propietat individual
 # ---------------------------------------------------------------------------
@@ -833,14 +877,15 @@ def _normalise_contact(raw, owner, existing=None):
     return contact
 
 
-def _visible_contact(contact, current_callsign):
-    """Tothom veu el QSO compartit; les notes només les veu el propietari."""
+def _visible_contact(contact, current_callsign, current_role="user"):
+    """Tothom veu el QSO; les notes, el propietari, Admin i Col·laborador."""
     result = dict(contact)
     owner = _owner_of(result)
     result["operator"] = owner
     result["ownerCallsign"] = owner
     result["mine"] = owner == current_callsign
-    if not result["mine"]:
+    result["canEdit"] = current_role != "control" and (result["mine"] or current_role in {"admin", "collaborator"})
+    if not result["canEdit"]:
         result["notes"] = ""
         result.pop("display_name", None)
     return result
@@ -866,7 +911,7 @@ def get_contacts(request: Request, limit: int = 200, offset: int = 0, mine: bool
     )
     page = contacts[offset:offset + limit]
     return {
-        "contacts": [_visible_contact(item, user["callsign"]) for item in page],
+        "contacts": [_visible_contact(item, user["callsign"], _role(user)) for item in page],
         "total": len(contacts),
         "limit": limit,
         "offset": offset,
@@ -876,6 +921,8 @@ def get_contacts(request: Request, limit: int = 200, offset: int = 0, mine: bool
 @app.post("/api/contacts")
 async def create_contact(request: Request):
     user = _current_user(request)
+    if _role(user) == "control":
+        raise HTTPException(status_code=403, detail="El rol Control no puede modificar datos")
     payload = await _json_body(request)
     contact = _normalise_contact(payload, user["callsign"])
     with _lock:
@@ -886,7 +933,7 @@ async def create_contact(request: Request):
             contact["id"] = str(uuid.uuid4())
         contacts.append(contact)
         _write_json(DATA_FILE, contacts)
-    return {"ok": True, "contact": _visible_contact(contact, user["callsign"])}
+    return {"ok": True, "contact": _visible_contact(contact, user["callsign"], _role(user))}
 
 
 @app.put("/api/contacts/{contact_id}")
@@ -901,12 +948,13 @@ async def update_contact(contact_id: str, request: Request):
         )
         if index is None:
             raise HTTPException(status_code=404, detail="Contacto no encontrado")
-        if _owner_of(contacts[index]) != user["callsign"]:
+        owner = _owner_of(contacts[index])
+        if _role(user) == "control" or (owner != user["callsign"] and not _can_modify_all(user)):
             raise HTTPException(status_code=403, detail="Solo puedes editar tus contactos")
-        contact = _normalise_contact(payload, user["callsign"], existing=contacts[index])
+        contact = _normalise_contact(payload, owner, existing=contacts[index])
         contacts[index] = contact
         _write_json(DATA_FILE, contacts)
-    return {"ok": True, "contact": _visible_contact(contact, user["callsign"])}
+    return {"ok": True, "contact": _visible_contact(contact, user["callsign"], _role(user))}
 
 
 @app.delete("/api/contacts/{contact_id}")
@@ -920,7 +968,7 @@ def delete_contact(contact_id: str, request: Request):
         )
         if index is None:
             raise HTTPException(status_code=404, detail="Contacto no encontrado")
-        if _owner_of(contacts[index]) != user["callsign"]:
+        if _role(user) == "control" or (_owner_of(contacts[index]) != user["callsign"] and not _can_modify_all(user)):
             raise HTTPException(status_code=403, detail="Solo puedes borrar tus contactos")
         contacts.pop(index)
         _write_json(DATA_FILE, contacts)
@@ -930,6 +978,8 @@ def delete_contact(contact_id: str, request: Request):
 @app.post("/api/import")
 async def import_contacts(request: Request):
     user = _current_user(request)
+    if _role(user) == "control":
+        raise HTTPException(status_code=403, detail="El rol Control no puede modificar datos")
     payload = await _json_body(request)
     imported = payload.get("contacts") if isinstance(payload, dict) else payload
     if not isinstance(imported, list) or len(imported) > MAX_CONTACTS:
@@ -1009,7 +1059,7 @@ def _band_name(frequency):
 def export_adif(request: Request):
     user = _current_user(request)
     contacts = _own_contacts(user["callsign"])
-    adif = "CallBook ADIF export v5.8.7\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
+    adif = "CallBook ADIF export v5.9.0\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
     for contact in contacts:
         full_name = " ".join(
             part for part in (contact.get("qra"), contact.get("name")) if part
@@ -1102,7 +1152,7 @@ def _qrz_login():
     try:
         response = requests.get(
             "https://xmldata.qrz.com/xml/current/",
-            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.8.7"},
+            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.0"},
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
