@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.2</title>
+<title>CallBook EA3GNF v5.9.3</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -265,7 +265,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.2</span>
+      <span class="version">v5.9.3</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -493,7 +493,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.2</h2>
+    <h2>📖 CallBook v5.9.3</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -520,7 +520,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.2');
+console.log('CallBook v5.9.3');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -865,7 +865,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.2';
+  document.title='CallBook EA3GNF v5.9.3';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -984,13 +984,17 @@ let deferredInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstallPrompt=e; });
 function downloadShortcut(){
   const url=window.location.origin+'/';
-  const content='[InternetShortcut]\r\nURL='+url+'\r\n';
-  const blob=new Blob([content],{type:'application/octet-stream'});
+  const content='<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
+    +'<title>CallBook</title><meta http-equiv="refresh" content="0;url='+url+'">'
+    +'</head><body style="font-family:sans-serif;text-align:center;padding:3rem">'
+    +'<h1>📻 CallBook</h1><p>Abriendo el servidor… <a href="'+url+'">Pulsa aquí si no se abre solo</a></p>'
+    +'<script>location.replace("'+url+'");<\/script></body></html>';
+  const blob=new Blob([content],{type:'text/html'});
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob); a.download='CallBook.url';
+  a.href=URL.createObjectURL(blob); a.download='CallBook.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  showToast('Acceso directo descargado: guárdalo en el Escritorio y ábrelo con un clic','ok');
+  showToast('Acceso directo descargado (CallBook.html): guárdalo en el Escritorio y ábrelo con doble clic','ok');
 }
 async function installCallBook(){
   if(deferredInstallPrompt){
@@ -999,6 +1003,11 @@ async function installCallBook(){
     deferredInstallPrompt=null;
     if(choice && choice.outcome==='accepted') showToast('CallBook instalado en este equipo 📻','ok');
     return;
+  }
+  if(!window.isSecureContext){
+    alert('Para instalar CallBook como aplicación hay que entrar por la dirección segura https del servidor (no por la IP local). Te descargo mientras tanto un acceso directo.');
+  }else{
+    alert('Chrome no ha ofrecido la instalación automática. Puedes instalarla desde el menú ⋮ de Chrome → «Guardar y compartir» → «Instalar página como aplicación». Te descargo mientras tanto un acceso directo para el Escritorio.');
   }
   downloadShortcut();
 }
@@ -1701,7 +1710,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.2 listo');
+console.log('CallBook v5.9.3 listo');
 </script>
 </body>
 </html>
