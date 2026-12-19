@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.0</title>
+<title>CallBook EA3GNF v5.9.1</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -248,6 +252,7 @@
     <div class="auth-success" id="authSuccess"></div>
     <button class="btn-primary accent" id="authSubmit" type="submit">Entrar</button>
     <button class="auth-switch" id="authSwitch" type="button">¿No tienes cuenta? Solicitar acceso</button>
+    <button class="auth-switch" id="installBtnAuth" type="button">📲 Instalar CallBook en este equipo</button>
   </form>
 </div>
 
@@ -255,7 +260,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.0</span>
+      <span class="version">v5.9.1</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -283,6 +288,7 @@
       <button class="icon-btn" id="helpBtn" aria-label="Ayuda" title="Ayuda">❓</button>
       <button class="icon-btn" id="themeToggle" aria-label="Cambiar tema" title="Tema">🌙</button>
       <span class="config-wrap"><button class="icon-btn" id="configBtn" aria-label="Configuración" title="Config">⚙️</button><span class="pending-badge" id="pendingBadge">0</span></span>
+      <button class="small-btn" id="installBtn" title="Instalar CallBook en este equipo o descargar un acceso directo" style="padding:9px 14px; font-size:.85rem;">📲 Instalar</button>
       <button class="small-btn" id="logoutBtn" aria-label="Cerrar sesión" title="Cerrar sesión en este equipo" style="padding:9px 14px; font-size:.85rem;">🚪 Cerrar sesión</button>
     </div>
   </div>
@@ -477,7 +483,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.0</h2>
+    <h2>📖 CallBook v5.9.1</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -504,7 +510,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.0');
+console.log('CallBook v5.9.1');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -915,6 +921,37 @@ document.getElementById('authForm').addEventListener('submit',async function(e){
     errorBox.style.display='block';
   }finally{ submit.disabled=false; }
 });
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstallPrompt=e; });
+function downloadShortcut(){
+  const url=window.location.origin+'/';
+  const content='[InternetShortcut]\r\nURL='+url+'\r\n';
+  const blob=new Blob([content],{type:'application/octet-stream'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='CallBook.url';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  showToast('Acceso directo descargado: guárdalo en el Escritorio y ábrelo con un clic','ok');
+}
+async function installCallBook(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    const choice=await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt=null;
+    if(choice && choice.outcome==='accepted') showToast('CallBook instalado en este equipo 📻','ok');
+    return;
+  }
+  downloadShortcut();
+}
+document.getElementById('installBtn').addEventListener('click',installCallBook);
+document.getElementById('installBtnAuth').addEventListener('click',installCallBook);
+if(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone){
+  document.getElementById('installBtn').style.display='none';
+  document.getElementById('installBtnAuth').style.display='none';
+}
+if('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
 document.getElementById('logoutBtn').addEventListener('click',async ()=>{
   try{ await apiJson('/api/logout','POST',{}); }catch(e){}
   currentUser=null; contacts=[]; updatePresence(null); render(); showAuth(false);
@@ -1605,7 +1642,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.0 listo');
+console.log('CallBook v5.9.1 listo');
 </script>
 </body>
 </html>

@@ -20,10 +20,10 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 load_dotenv()
 
-VERSION = "5.9.0"
+VERSION = "5.9.1"
 QRZ_USER = os.getenv("QRZ_USER", "").strip()
 QRZ_PASS = os.getenv("QRZ_PASS", "").strip()
-USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.0").strip() or "CallBook/5.9.0"
+USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.1").strip() or "CallBook/5.9.1"
 GEOCODER_URL = os.getenv(
     "GEOCODER_URL", "https://nominatim.openstreetmap.org/search"
 ).strip()
@@ -1059,7 +1059,7 @@ def _band_name(frequency):
 def export_adif(request: Request):
     user = _current_user(request)
     contacts = _own_contacts(user["callsign"])
-    adif = "CallBook ADIF export v5.9.0\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
+    adif = "CallBook ADIF export v5.9.1\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
     for contact in contacts:
         full_name = " ".join(
             part for part in (contact.get("qra"), contact.get("name")) if part
@@ -1152,7 +1152,7 @@ def _qrz_login():
     try:
         response = requests.get(
             "https://xmldata.qrz.com/xml/current/",
-            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.0"},
+            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.1"},
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
