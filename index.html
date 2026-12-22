@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.7</title>
+<title>CallBook EA3GNF v5.9.8</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -266,7 +266,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.7</span>
+      <span class="version">v5.9.8</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -496,7 +496,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.7</h2>
+    <h2>📖 CallBook v5.9.8</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -523,7 +523,7 @@
 <script src="/vendor/leaflet.js"></script>
 <script src="/vendor/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.7');
+console.log('CallBook v5.9.8');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -868,7 +868,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.7';
+  document.title='CallBook EA3GNF v5.9.8';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1338,6 +1338,21 @@ document.getElementById('contactForm').addEventListener('submit', async function
   const submitBtn=document.getElementById('submitBtn');
   const callsign=document.getElementById('fCallsign').value.trim().toUpperCase();
   if(!callsign) return;
+  // Si l'indicatiu ja existia i els camps estan buits, recuperar les
+  // dades guardades encara que l'autocompletat no hagi tingut temps.
+  if(!document.getElementById('fQra').value.trim() && !document.getElementById('fCity').value.trim()){
+    const cached=findContactInCache(callsign);
+    if(cached && (!editingId || cached.id!==editingId)){
+      fillFormFromContact(cached, !!editingId);
+    } else if(!cached){
+      const similar=findSimilarCallsign(callsign);
+      if(similar && !confirm('No hay datos de '+callsign+', pero sí de '+similar.callsign+' ('+[similar.qra||similar.name||'',similar.city||''].filter(Boolean).join(', ')+').\n\n¿Guardar igualmente con '+callsign+'? Pulsa Cancelar para corregir el indicativo.')){
+        setStatus('⚠️ Revisa el indicativo: quizá es '+similar.callsign,'error');
+        document.getElementById('fCallsign').focus();
+        return;
+      }
+    }
+  }
   const qra=document.getElementById('fQra').value.trim();
   const name=document.getElementById('fName').value.trim();
   const city=document.getElementById('fCity').value.trim();
@@ -1536,6 +1551,30 @@ function findContactInCache(callsign){
   return matches[0];
 }
 
+function findSimilarCallsign(callsign){
+  const up=(callsign||'').trim().toUpperCase();
+  if(up.length<4) return null;
+  const seen=new Set();
+  for(const c of contacts){
+    const other=(c.callsign||'').toUpperCase();
+    if(!other || other===up || seen.has(other)) continue;
+    seen.add(other);
+    if(Math.abs(other.length-up.length)>1) continue;
+    // Distància d'edició <=1: una lletra diferent, de més o de menys.
+    let i=0,j=0,diff=0;
+    while(i<up.length && j<other.length){
+      if(up[i]===other[j]){ i++; j++; }
+      else { diff++; if(diff>1) break;
+        if(up.length>other.length) i++;
+        else if(other.length>up.length) j++;
+        else { i++; j++; } }
+    }
+    diff += (up.length-i)+(other.length-j);
+    if(diff===1) return c;
+  }
+  return null;
+}
+
 function fillFormFromContact(contact, keepDate=false){
   if(!contact) return false;
   // Rellenar TODO excepto fecha/hora (fecha = hoy)
@@ -1597,8 +1636,12 @@ function fillFormFromContact(contact, keepDate=false){
         console.log('[CACHE FILLED]', cached);
       }
     } else {
-      console.log('[CACHE] no encontrado para', cs);
-      setStatus('No hay cache para '+cs+', probando QRZ...','');
+      const similar=findSimilarCallsign(cs);
+      if(similar){
+        setStatus('⚠️ No hay datos de '+cs+'. ¿Querías decir '+similar.callsign+' ('+[similar.qra||similar.name||'',similar.city||''].filter(Boolean).join(', ')+')? Corrige el indicativo si es ese.','error');
+      } else {
+        setStatus('No hay datos guardados de '+cs+'; pulsa 🔍 QRZ para buscarlos.','');
+      }
     }
   }
   // Eventos: blur, change, y input con debounce
@@ -1649,8 +1692,13 @@ document.getElementById('qrzBtn').addEventListener('click', async function(){
     if((data.lname||data.name) && !document.getElementById('fName').value) document.getElementById('fName').value=data.lname||data.name;
     if(data.city) document.getElementById('fCity').value=data.city;
     if(data.grid || data.locator) document.getElementById('fLocator').value=data.grid||data.locator||'';
-    // Guardar en cache para la proxima vez
-    setStatus('Datos QRZ: '+(data.country||'')+' '+(data.grid||data.locator||''),'ok');
+    const filled=[document.getElementById('fQra').value,document.getElementById('fName').value,document.getElementById('fCity').value,document.getElementById('fLocator').value].some(v=>v.trim());
+    if(filled){
+      setStatus('Datos QRZ: '+(data.country||'')+' '+(data.grid||data.locator||''),'ok');
+    } else {
+      const similar=findSimilarCallsign(callsign);
+      setStatus('⚠️ QRZ no tiene nombre ni ciudad de '+callsign+(similar?'. ¿Querías decir '+similar.callsign+' ('+[similar.qra||similar.name||'',similar.city||''].filter(Boolean).join(', ')+')?':'. Revisa el indicativo.'),'error');
+    }
   }catch(e){ 
     setStatus('Error QRZ: '+e.message+' - usando cache si existe','error'); 
   }
@@ -1763,7 +1811,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.7 listo');
+console.log('CallBook v5.9.8 listo');
 </script>
 </body>
 </html>
