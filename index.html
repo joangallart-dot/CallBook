@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.5</title>
+<title>CallBook EA3GNF v5.9.6</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -158,7 +158,7 @@
   .op-badge { display:inline-flex; align-items:center; background: var(--accent-soft); color:var(--accent); border:1px solid rgba(37,99,235,0.15); border-radius: var(--radius-full); padding:2px 10px; font-size:.72rem; font-weight:700; letter-spacing:.02em; }
   .grid-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:600; font-size:.84rem; background: var(--surface-alt); border:1px solid var(--border); padding:2px 8px; border-radius: var(--radius-full); }
   /* Map */
-  #mapContainer { display:none; height:72vh; min-height:520px; border-radius: var(--radius-lg); overflow:hidden; box-shadow: var(--shadow-sm); border:1px solid var(--border); }
+  #mapContainer { display:none; height:78vh; min-height:520px; border-radius: var(--radius-lg); overflow:hidden; box-shadow: var(--shadow-sm); border:1px solid var(--border); }
   #mapContainer.visible { display:block; }
   .table-wrapper.hidden { display:none; }
   .map-legend { background: var(--surface); border-radius: var(--radius-lg); padding:12px 16px; margin-top:14px; display:flex; flex-wrap:wrap; gap:10px 18px; font-size:.8rem; color:var(--text-muted); box-shadow: var(--shadow-sm); border:1px solid var(--border); }
@@ -266,7 +266,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.5</span>
+      <span class="version">v5.9.6</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -496,7 +496,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.5</h2>
+    <h2>📖 CallBook v5.9.6</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -523,7 +523,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.5');
+console.log('CallBook v5.9.6');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -868,7 +868,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.5';
+  document.title='CallBook EA3GNF v5.9.6';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1032,8 +1032,35 @@ let map=null, markerCluster=null;
 function initMap(){
   if(map) return;
   const container=document.getElementById('mapContainer');
-  map=L.map(container,{ center:[25.0,10.0], zoom:2, minZoom:2, maxZoom:18, worldCopyJump:true });
+  map=L.map(container,{ center:[20.0,0.0], zoom:2, minZoom:1, maxZoom:18, worldCopyJump:true });
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ maxZoom:19, attribution:'OpenStreetMap' }).addTo(map);
+  const MapButtons=L.Control.extend({ options:{position:'topright'},
+    onAdd:function(){
+      const div=L.DomUtil.create('div','leaflet-bar');
+      div.style.cssText='display:flex;flex-direction:column;gap:4px;background:transparent;border:none;box-shadow:none;';
+      const mk=(label,title,fn)=>{
+        const b=L.DomUtil.create('button','',div);
+        b.type='button'; b.textContent=label; b.title=title;
+        b.style.cssText='padding:7px 10px;border-radius:9px;border:1px solid #d1d8e8;background:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);';
+        L.DomEvent.on(b,'click',e=>{ L.DomEvent.stop(e); fn(); });
+        return b;
+      };
+      mk('🌍 Mundo','Ver todo el mundo',()=>map.setView([20,0],2));
+      mk('🏠 Mi QTH','Ir a mi QTH',()=>{
+        const g=getOperatorGrid(); const pos=g?gridToLatLon(g):null;
+        if(pos) map.setView([pos.lat,pos.lon],8);
+      });
+      mk('⛶ Pantalla completa','Mapa a pantalla completa',()=>{
+        const el=document.getElementById('mapContainer');
+        if(document.fullscreenElement) document.exitFullscreen();
+        else if(el.requestFullscreen) el.requestFullscreen();
+        setTimeout(()=>map.invalidateSize(),350);
+      });
+      L.DomEvent.disableClickPropagation(div);
+      return div;
+    }});
+  map.addControl(new MapButtons());
+  document.addEventListener('fullscreenchange',()=>setTimeout(()=>{ if(map) map.invalidateSize(); },200));
   markerCluster=L.markerClusterGroup({ showCoverageOnHover:false, maxClusterRadius:50, iconCreateFunction:function(cluster){
     const count=cluster.getChildCount(); const size=count<10?36:count<100?42:50;
     const colors={}; cluster.getAllChildMarkers().forEach(m=>{ if(m.options.fillColor) colors[m.options.fillColor]=(colors[m.options.fillColor]||0)+1; });
@@ -1058,6 +1085,7 @@ function renderMap(){
     let lat=c.lat, lon=c.lon;
     if((lat==null||lon==null) && c.locator){ const p=gridToLatLon(c.locator); if(p){ lat=p.lat; lon=p.lon; } }
     if(typeof lat!=='number'||typeof lon!=='number') continue;
+    if(opPos){ while(lon-opPos.lon>180) lon-=360; while(lon-opPos.lon<-180) lon+=360; }
     const band=freqToBand(c.frequency); const color=band?band.color:'#6b7280';
     const marker=L.circleMarker([lat,lon],{ radius:7, fillColor:color, color:'#fff', weight:2, opacity:1, fillOpacity:0.9 });
     const popup='<strong>'+escapeHtml(c.callsign)+'</strong><br>'+(c.name?escapeHtml(c.name)+'<br>':'')+(c.city?'📍 '+escapeHtml(c.city)+'<br>':'')+(c.locator?'🧭 '+escapeHtml(c.locator)+(c.distance?' ('+c.distance+' km)':'')+'<br>':'')+(c.frequency!=null && Number.isFinite(c.frequency)?'📻 '+c.frequency.toFixed(3)+' MHz':'')+(band?' ('+band.name+')':'')+'<br>'+(c.mode?'🔊 '+escapeHtml(c.mode)+'<br>':'')+(c.notes?'📝 '+escapeHtml(c.notes)+'<br>':'')+(c.operator?'👤 '+escapeHtml(c.operator):'');
@@ -1066,7 +1094,7 @@ function renderMap(){
     if(opPos){ const line=L.polyline([[opPos.lat,opPos.lon],[lat,lon]],{ color:color, weight:1, opacity:0.35, dashArray:'5 8' }); markers.push(line); }
   }
   markerCluster.addLayers(markers);
-  if(markers.length>0){ try{ const group=L.featureGroup(markers); map.fitBounds(group.getBounds().pad(0.15),{ maxZoom:10 }); }catch(e){} } else map.setView([25.0,10.0],2);
+  if(markers.length>0){ try{ const group=L.featureGroup(markers); map.fitBounds(group.getBounds().pad(0.15),{ maxZoom:10 }); }catch(e){} } else map.setView([20.0,0.0],2);
   setTimeout(()=>{ map.invalidateSize(); },120);
 }
 function setView(view){
@@ -1735,7 +1763,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.5 listo');
+console.log('CallBook v5.9.6 listo');
 </script>
 </body>
 </html>
