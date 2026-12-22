@@ -3,6 +3,7 @@ import hashlib
 import ipaddress
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -20,10 +21,10 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 load_dotenv()
 
-VERSION = "5.9.6"
+VERSION = "5.9.7"
 QRZ_USER = os.getenv("QRZ_USER", "").strip()
 QRZ_PASS = os.getenv("QRZ_PASS", "").strip()
-USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.6").strip() or "CallBook/5.9.6"
+USER_AGENT = os.getenv("USER_AGENT", "CallBook/5.9.7").strip() or "CallBook/5.9.7"
 GEOCODER_URL = os.getenv(
     "GEOCODER_URL", "https://nominatim.openstreetmap.org/search"
 ).strip()
@@ -53,6 +54,7 @@ _qrz_session = None
 _geocode_cache = {}
 _login_attempts = {}
 _registration_attempts = {}
+_external_attempts = {}
 
 CALLSIGN_RE = re.compile(r"^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}(/[A-Z0-9]{1,4})?$")
 ACCOUNT_RE = re.compile(r"^[A-Z0-9]{2,10}(/[A-Z0-9]{1,4})?$")
@@ -150,14 +152,17 @@ def _public_registration_request(item):
     }
 
 
-async def _json_body(request):
+async def _json_body(request, allow_list=False):
     body = await request.body()
     if len(body) > MAX_PAYLOAD_BYTES:
         raise HTTPException(status_code=413, detail="La petición es demasiado grande")
     try:
-        return json.loads(body or b"{}")
+        data = json.loads(body or b"{}")
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=422, detail="JSON no válido") from exc
+    if not isinstance(data, dict) and not (allow_list and isinstance(data, list)):
+        raise HTTPException(status_code=422, detail="Se esperaba un objeto JSON")
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -175,8 +180,8 @@ def _validate_account(callsign):
 
 
 def _validate_password(password):
-    if not isinstance(password, str) or len(password) < 8:
-        raise HTTPException(status_code=422, detail="La contraseña debe tener al menos 8 caracteres")
+    if not isinstance(password, str) or len(password) < 10:
+        raise HTTPException(status_code=422, detail="La contraseña debe tener al menos 10 caracteres")
     if len(password) > 200:
         raise HTTPException(status_code=422, detail="La contraseña es demasiado larga")
     return password
@@ -382,7 +387,14 @@ def _check_login_rate(request, callsign):
     key = _login_rate_key(request, callsign)
     attempts = [stamp for stamp in _login_attempts.get(key, []) if now - stamp < 15 * 60]
     _login_attempts[key] = attempts
-    if len(attempts) >= 10:
+    account_attempts = [
+        stamp
+        for (ip, account), stamps in list(_login_attempts.items())
+        if account == callsign
+        for stamp in stamps
+        if now - stamp < 15 * 60
+    ]
+    if len(attempts) >= 10 or len(account_attempts) >= 30:
         raise HTTPException(status_code=429, detail="Demasiados intentos; espera unos minutos")
 
 
@@ -409,6 +421,16 @@ def _check_registration_rate(request):
         )
     attempts.append(now)
     _registration_attempts[client] = attempts
+
+
+def _check_external_rate(callsign, kind, limit=30):
+    now = time.time()
+    key = (kind, callsign)
+    attempts = [stamp for stamp in _external_attempts.get(key, []) if now - stamp < 60]
+    if len(attempts) >= limit:
+        raise HTTPException(status_code=429, detail="Demasiadas consultas; espera un minuto")
+    attempts.append(now)
+    _external_attempts[key] = attempts
 
 
 def _make_user(payload, role="user"):
@@ -494,7 +516,7 @@ async def login(request: Request):
                 status_code=403,
                 detail="Tu solicitud está pendiente de aprobación por el administrador",
             )
-        if registration.get("status") == "rejected":
+        if registration.get("status") == "rejected" and _check_password(registration, password):
             raise HTTPException(
                 status_code=403,
                 detail="Tu solicitud fue rechazada; contacta con el administrador",
@@ -536,18 +558,21 @@ async def register(request: Request):
                 status_code=409,
                 detail="Primero debe crearse la cuenta de administrador",
             )
-        if _find_user(users, callsign):
-            raise HTTPException(status_code=409, detail="Ese indicativo ya tiene usuario")
         requests_list = _read_registration_requests()
         existing = next(
             (item for item in requests_list if item.get("callsign") == callsign),
             None,
         )
-        if existing and existing.get("status") == "pending":
-            raise HTTPException(
-                status_code=409,
-                detail="Ya hay una solicitud pendiente para ese indicativo",
-            )
+        if _find_user(users, callsign) or (
+            existing and existing.get("status") == "pending"
+        ):
+            # Resposta genèrica: no revelar si l'indicatiu ja té compte
+            # o una sol·licitud pendent.
+            return {
+                "ok": True,
+                "status": "pending",
+                "message": "Solicitud enviada. Podrás entrar cuando el administrador la apruebe.",
+            }
         pending = [item for item in requests_list if item.get("status") == "pending"]
         if len(pending) >= MAX_PENDING_REGISTRATIONS:
             raise HTTPException(
@@ -636,8 +661,9 @@ def admin_reject_registration(callsign: str, request: Request):
         )
         if not registration:
             raise HTTPException(status_code=404, detail="Solicitud no encontrada")
-        # Es conserva només l'estat uns dies perquè la persona ho sàpiga en
-        # intentar entrar; la contrasenya sol·licitada s'esborra.
+        # Es conserva l'estat uns dies perquè la persona ho sàpiga en
+        # intentar entrar amb la seva contrasenya; el hash es conserva
+        # només per poder verificar-la sense revelar res a tercers.
         registration = {
             "callsign": callsign,
             "displayName": registration.get("displayName", ""),
@@ -647,6 +673,9 @@ def admin_reject_registration(callsign: str, request: Request):
             "requestedAt": registration.get("requestedAt"),
             "rejectedAt": now,
             "expiresAt": now + REGISTRATION_TTL_SECONDS,
+            "passwordIterations": registration.get("passwordIterations"),
+            "passwordSalt": registration.get("passwordSalt"),
+            "passwordHash": registration.get("passwordHash"),
         }
         requests_list = [
             item for item in requests_list if item.get("callsign") != callsign
@@ -694,7 +723,9 @@ async def update_me(request: Request):
 async def change_password(request: Request):
     current = _current_user(request)
     payload = await _json_body(request)
+    _check_login_rate(request, current["callsign"])
     if not _check_password(current, str(payload.get("currentPassword", ""))):
+        _record_login_failure(request, current["callsign"])
         raise HTTPException(status_code=401, detail="La contraseña actual no es correcta")
     new_password = _validate_password(payload.get("newPassword", ""))
     current_token_hash = _session_hash(request.cookies.get(SESSION_COOKIE, ""))
@@ -850,9 +881,19 @@ def _as_float(value):
     if value in (None, ""):
         return None
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    # Sense això, "nan"/"inf" es desarien al fitxer i el deixarien
+    # il·legible per al navegador per a tots els usuaris.
+    return number if math.isfinite(number) else None
+
+
+def _bounded_float(value, low, high):
+    number = _as_float(value)
+    if number is None:
+        return None
+    return number if low <= number <= high else None
 
 
 def _owner_of(contact):
@@ -882,11 +923,11 @@ def _normalise_contact(raw, owner, existing=None):
 
     contact.update(
         {
-            "id": str((existing or {}).get("id") or raw.get("id") or uuid.uuid4()),
+            "id": str((existing or {}).get("id") or raw.get("id") or uuid.uuid4())[:64],
             "callsign": callsign,
-            "frequency": _as_float(raw.get("frequency")),
-            "lat": _as_float(raw.get("lat")),
-            "lon": _as_float(raw.get("lon")),
+            "frequency": _bounded_float(raw.get("frequency"), 0, 100000),
+            "lat": _bounded_float(raw.get("lat"), -90, 90),
+            "lon": _bounded_float(raw.get("lon"), -180, 180),
             "operator": owner,
             "ownerCallsign": owner,
             "cached": bool(raw.get("cached", True)),
@@ -1001,7 +1042,7 @@ async def import_contacts(request: Request):
     user = _current_user(request)
     if _role(user) == "control":
         raise HTTPException(status_code=403, detail="El rol Control no puede modificar datos")
-    payload = await _json_body(request)
+    payload = await _json_body(request, allow_list=True)
     imported = payload.get("contacts") if isinstance(payload, dict) else payload
     if not isinstance(imported, list) or len(imported) > MAX_CONTACTS:
         raise HTTPException(status_code=422, detail="Se esperaba una lista de contactos válida")
@@ -1080,7 +1121,7 @@ def _band_name(frequency):
 def export_adif(request: Request):
     user = _current_user(request)
     contacts = _own_contacts(user["callsign"])
-    adif = "CallBook ADIF export v5.9.6\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
+    adif = "CallBook ADIF export v5.9.7\n<ADIF_VER:5>3.1.4\n<PROGRAMID:8>CallBook\n<EOH>\n"
     for contact in contacts:
         full_name = " ".join(
             part for part in (contact.get("qra"), contact.get("name")) if part
@@ -1115,7 +1156,8 @@ def export_adif(request: Request):
 
 @app.get("/api/geocode")
 def geocode(city: str, request: Request):
-    _current_user(request)
+    user = _current_user(request)
+    _check_external_rate(user["callsign"], "geocode", limit=30)
     city = city.strip()
     if not city or len(city) > 120:
         raise HTTPException(status_code=400, detail="Ciudad no válida")
@@ -1143,6 +1185,8 @@ def geocode(city: str, request: Request):
     }
     if result["lat"] is None or result["lon"] is None:
         raise HTTPException(status_code=502, detail="Respuesta de geocodificación no válida")
+    if len(_geocode_cache) >= 500:
+        _geocode_cache.pop(next(iter(_geocode_cache)), None)
     _geocode_cache[cache_key] = result
     return result
 
@@ -1173,7 +1217,7 @@ def _qrz_login():
     try:
         response = requests.get(
             "https://xmldata.qrz.com/xml/current/",
-            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.6"},
+            params={"username": QRZ_USER, "password": QRZ_PASS, "agent": "callbook-5.9.7"},
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
@@ -1248,7 +1292,8 @@ def _qrz_query(callsign, session):
 @app.get("/api/qrz")
 def api_qrz(callsign: str, request: Request):
     global _qrz_session
-    _current_user(request)
+    user = _current_user(request)
+    _check_external_rate(user["callsign"], "qrz", limit=30)
     callsign = callsign.strip().upper()
     if not CALLSIGN_RE.match(callsign):
         raise HTTPException(status_code=400, detail="Indicativo no válido")
