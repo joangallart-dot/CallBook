@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.9</title>
+<title>CallBook EA3GNF v5.9.10</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -95,6 +95,7 @@
   }
   .operator-box:focus-within, .grid-box:focus-within { border-color: var(--accent); box-shadow: var(--accent-ring); }
   .operator-box .dot { width:8px; height:8px; border-radius:50%; background:var(--success); box-shadow: 0 0 0 3px var(--success-soft); flex-shrink:0; }
+  .operator-label { font-size:.62rem; font-weight:800; letter-spacing:.08em; color:var(--text-muted); }
   .operator-box input, .grid-box input { border:none; background:transparent; font-weight:700; font-size:.88rem; width:86px; color:var(--text); outline:none; text-transform:uppercase; }
   .grid-box input { width:76px; font-weight:600; }
   .btn-primary {
@@ -266,7 +267,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.9</span>
+      <span class="version">v5.9.10</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -278,9 +279,10 @@
       <div class="stat-pill" id="statUsers" style="display:none;" title="Usuarios registrados y conectados ahora">👥 <strong id="statRegisteredUsers">0</strong> registrados · 🟢 <strong id="statConnectedUsers">0</strong> conectados</div>
     </div>
     <div class="header-actions">
-      <div class="operator-box" title="Tu indicativo">
+      <div class="operator-box" title="Operador activo: es el indicativo de tu sesión y no se puede cambiar aquí. Para operar con otro indicativo, cierra sesión y entra con esa cuenta.">
         <span class="dot"></span>
-        <input type="text" id="operatorInput" maxlength="15" autocomplete="off" readonly title="Indicativo de tu sesión">
+        <span class="operator-label">OPERADOR</span>
+        <input type="text" id="operatorInput" maxlength="15" autocomplete="off" readonly aria-label="Operador activo" title="Operador activo: indicativo de tu sesión. No se puede cambiar aquí; cierra sesión y entra con la otra cuenta.">
       </div>
       <button class="btn-primary accent" id="addQsoBtn">➕ Añadir QSO</button>
       <div class="grid-box" title="Tu locator">
@@ -496,7 +498,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.9</h2>
+    <h2>📖 CallBook v5.9.10</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -523,7 +525,7 @@
 <script src="/vendor/leaflet.js"></script>
 <script src="/vendor/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.9');
+console.log('CallBook v5.9.10');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -868,7 +870,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.9';
+  document.title='CallBook EA3GNF v5.9.10';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1811,7 +1813,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.9 listo');
+console.log('CallBook v5.9.10 listo');
 </script>
 </body>
 </html>
