@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.12</title>
+<title>CallBook EA3GNF v5.9.13</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -277,7 +277,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.12</span>
+      <span class="version">v5.9.13</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -520,7 +520,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.12</h2>
+    <h2>📖 CallBook v5.9.13</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -547,7 +547,7 @@
 <script src="/vendor/leaflet.js"></script>
 <script src="/vendor/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.12');
+console.log('CallBook v5.9.13');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -655,7 +655,7 @@ async function apiFetch(path, options={}){
       currentUser=null; contacts=[]; updatePendingBadge(0); updatePresence(null); render(); showAuth(false);
       if(/inactividad/i.test(error.message)){
         const box=document.getElementById('authSuccess');
-        box.textContent='Sesión cerrada por inactividad (15 minutos). Inicia sesión de nuevo.';
+        box.textContent='Sesión cerrada por inactividad ('+idleLabel+'). Inicia sesión de nuevo.';
         box.style.display='block';
       }
     }
@@ -800,23 +800,26 @@ function updatePresence(data){
 }
 let presenceTimer=null;
 const IDLE_TIMEOUT_MS=15*60*1000;
+const ADMIN_IDLE_TIMEOUT_MS=12*60*60*1000;
+function idleTimeoutMs(){ return currentUser && currentUser.role==='admin' ? ADMIN_IDLE_TIMEOUT_MS : IDLE_TIMEOUT_MS; }
 let lastInteractionAt=Date.now();
 ['pointerdown','keydown','touchstart','wheel','scroll'].forEach(ev=>
   document.addEventListener(ev,()=>{ lastInteractionAt=Date.now(); },{passive:true}));
 async function logoutIdle(){
   if(!currentUser) return;
+  const idleLabel=idleTimeoutMs()>=3600000?'12 horas':'15 minutos';
   try{ await apiJson('/api/logout','POST',{}); }catch(e){}
   currentUser=null; contacts=[]; updatePresence(null); updatePendingBadge(0); render(); showAuth(false);
   const box=document.getElementById('authSuccess');
-  box.textContent='Sesión cerrada por inactividad (15 minutos). Inicia sesión de nuevo.';
+  box.textContent='Sesión cerrada por inactividad ('+idleLabel+'). Inicia sesión de nuevo.';
   box.style.display='block';
 }
 function startPresenceHeartbeat(){
   if(presenceTimer) return;
   presenceTimer=setInterval(()=>{
     if(!currentUser) return;
-    if(Date.now()-lastInteractionAt>=IDLE_TIMEOUT_MS){ logoutIdle(); return; }
-    if(!document.hidden) checkServer(Date.now()-lastInteractionAt<35000);
+    if(Date.now()-lastInteractionAt>=idleTimeoutMs()){ logoutIdle(); return; }
+    if(!document.hidden || canApprove()) checkServer(Date.now()-lastInteractionAt<35000);
   },30000);
 }
 async function checkServer(withActivity=false){
@@ -876,7 +879,9 @@ function unlockAlertAudio(){
 }
 document.addEventListener('pointerdown',unlockAlertAudio);
 document.addEventListener('keydown',unlockAlertAudio);
+document.addEventListener('touchstart',unlockAlertAudio,{passive:true});
 function playPing(){
+  unlockAlertAudio();
   if(!alertAudioCtx || alertAudioCtx.state!=='running') return;
   const t0=alertAudioCtx.currentTime;
   [880,1320].forEach((freq,i)=>{
@@ -892,7 +897,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.12';
+  document.title='CallBook EA3GNF v5.9.13';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1854,7 +1859,7 @@ document.getElementById('donateBizumBtn').addEventListener('click',async()=>{
   try{ await navigator.clipboard.writeText(num); showToast(t('donateBizumCopied'),'ok'); }catch(e){}
 });
 
-console.log('CallBook v5.9.12 listo');
+console.log('CallBook v5.9.13 listo');
 </script>
 </body>
 </html>
