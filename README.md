@@ -1,4 +1,4 @@
-# CallBook — Libro de Guardia v5.9.10 multiusuari
+# CallBook — Libro de Guardia v5.9.11 multiusuari
 
 Llibre de guàrdia de radioaficionat compartit per a diversos usuaris, cadascun des del seu equip.
 
@@ -12,7 +12,7 @@ Llibre de guàrdia de radioaficionat compartit per a diversos usuaris, cadascun 
 - Les **notes** d'un QSO només les veu el seu propietari.
 - QRZ i la geocodificació només funcionen amb sessió iniciada.
 
-Important: si un usuari pot veure un QSO a la pantalla, tècnicament el pot copiar a mà o inspeccionant el navegador. Cap programa pot mostrar una dada i alhora fer impossible copiar-la. El que sí que fa la v5.9.10 és impedir la descàrrega oficial en bloc dels contactes dels altres i amagar-ne les notes.
+Important: si un usuari pot veure un QSO a la pantalla, tècnicament el pot copiar a mà o inspeccionant el navegador. Cap programa pot mostrar una dada i alhora fer impossible copiar-la. El que sí que fa la v5.9.11 és impedir la descàrrega oficial en bloc dels contactes dels altres i amagar-ne les notes.
 
 ## Primera instal·lació
 
@@ -47,8 +47,12 @@ Si ja tenies QSO de la v5.6, el camp `operator` es fa servir com a propietari. Q
 
 - No comparteixis ni publiquis cap ZIP/RAR que contingui `api/.env`: hi ha la contrasenya de QRZ.
 - La imatge Docker no copia `.env` a dins.
-- Fes-lo servir a la xarxa de casa o per Tailscale. Si l'obres a internet amb Tailscale Funnel, la v5.9.10 detecta l'HTTPS de Funnel i marca la galeta de sessió com a segura automàticament; l'accés local per HTTP continua funcionant. Amb un altre proxy HTTPS, posa `COOKIE_SECURE=true` a `api/.env`.
+- Fes-lo servir a la xarxa de casa o per Tailscale. Si l'obres a internet amb Tailscale Funnel, la v5.9.11 detecta l'HTTPS de Funnel i marca la galeta de sessió com a segura automàticament; l'accés local per HTTP continua funcionant. Amb un altre proxy HTTPS, posa `COOKIE_SECURE=true` a `api/.env`.
 - L'administrador pot desactivar usuaris i reiniciar-ne la contrasenya des de Configuración.
+
+## Què afegeix la v5.9.11
+
+- **Capçalera blau cel:** degradat clar blau cel a la capçalera en tema clar, perquè no sigui tan blanca; les pastilles i botons blancs hi destaquen. El tema fosc manté un blau fosc.
 
 ## Què afegeix la v5.9.10
 

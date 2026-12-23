@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.10</title>
+<title>CallBook EA3GNF v5.9.11</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -69,13 +69,13 @@
   /* Header moderno */
   header {
     position: sticky; top:0; z-index: 20;
-    background: rgba(255,255,255,0.86);
+    background: linear-gradient(135deg, rgba(186,230,253,0.96), rgba(224,242,254,0.94));
     backdrop-filter: blur(16px) saturate(180%);
     -webkit-backdrop-filter: blur(16px) saturate(180%);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid #7dd3fc;
     padding: 14px 24px;
   }
-  [data-theme="dark"] header { background: rgba(26,30,43,0.88); }
+  [data-theme="dark"] header { background: linear-gradient(135deg, rgba(23,37,84,0.94), rgba(12,74,110,0.92)); border-bottom-color:#075985; }
   .header-top { display:flex; align-items:center; gap:18px; flex-wrap:wrap; max-width: 1600px; margin:0 auto; }
   .title-block { display:flex; align-items:center; gap:10px; }
   .title-block h1 { margin:0; font-size:1.35rem; font-weight:800; letter-spacing:-0.02em; display:flex; align-items:center; gap:8px; }
@@ -267,7 +267,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.10</span>
+      <span class="version">v5.9.11</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -498,7 +498,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.10</h2>
+    <h2>📖 CallBook v5.9.11</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -525,7 +525,7 @@
 <script src="/vendor/leaflet.js"></script>
 <script src="/vendor/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.10');
+console.log('CallBook v5.9.11');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -870,7 +870,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.10';
+  document.title='CallBook EA3GNF v5.9.11';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1813,7 +1813,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.10 listo');
+console.log('CallBook v5.9.11 listo');
 </script>
 </body>
 </html>
