@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CallBook EA3GNF v5.9.11</title>
+<title>CallBook EA3GNF v5.9.12</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -233,6 +233,16 @@
     .qso-form { grid-template-columns: 1fr; }
     main { padding:16px; }
   }
+  .donation-card { margin-top:18px; text-align:center; padding:20px; border-radius:var(--radius-lg); border:1px solid #7dd3fc; background:linear-gradient(135deg, rgba(186,230,253,.75), rgba(224,242,254,.9)); box-shadow:var(--shadow-sm); }
+  [data-theme="dark"] .donation-card { border-color:#075985; background:linear-gradient(135deg, rgba(23,37,84,.9), rgba(12,74,110,.85)); }
+  .donation-card p { margin:0 auto 14px; max-width:640px; font-weight:700; }
+  .donation-card .donation-note { margin:12px auto 0; font-size:.82rem; font-weight:500; color:var(--text-muted); }
+  .donation-row { display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; }
+  .donation-amount { border:1px solid var(--border-strong); background:var(--surface); color:var(--text); border-radius:var(--radius-full); padding:8px 14px; font-weight:800; cursor:pointer; }
+  .donation-amount.active { background:#f59e0b; border-color:#f59e0b; color:#3a2700; }
+  .donation-btn { border:1px solid var(--border-strong); background:var(--surface); color:var(--text); border-radius:var(--radius-full); padding:9px 16px; font-weight:800; cursor:pointer; }
+  .donation-btn:hover, .donation-amount:hover { transform:translateY(-1px); }
+  #donationBizumText { display:none; margin:14px auto 0; font-size:1.05rem; font-weight:800; }
 </style>
 </head>
 <body>
@@ -267,7 +277,7 @@
   <div class="header-top">
     <div class="title-block">
       <h1><span class="logo">◐</span> CALLBOOK <span class="accent" id="titleOperator">EA3</span></h1>
-      <span class="version">v5.9.11</span>
+      <span class="version">v5.9.12</span>
       <span id="serverStatus">● local</span>
     </div>
     <div class="stats-block">
@@ -436,6 +446,18 @@
     <span class="item"><span class="dot" style="background:#0ea5e9"></span>2m</span>
     <span class="item"><span class="dot" style="background:#7c3aed"></span>70cm</span>
   </div>
+  <section class="donation-card" aria-label="Donativos voluntarios">
+    <p data-i18n="donateText">☕ Si CallBook te sirve, puedes invitarme a un café. Es gratuito y la colaboración es voluntaria.</p>
+    <div class="donation-row">
+      <button type="button" class="donation-amount" data-donation-amount="3">3 €</button>
+      <button type="button" class="donation-amount active" data-donation-amount="5">5 €</button>
+      <button type="button" class="donation-amount" data-donation-amount="10">10 €</button>
+      <button type="button" class="donation-btn" id="donatePaypalBtn" data-i18n="donatePaypal">Donar por PayPal</button>
+      <button type="button" class="donation-btn" id="donateBizumBtn" data-i18n="donateBizum">Donar por Bizum</button>
+    </div>
+    <p id="donationBizumText"></p>
+    <p class="donation-note" data-i18n="donateNote">Donar no da acceso ni prioridad: las solicitudes se aprueban igual para todos.</p>
+  </section>
 </main>
 
 <dialog id="configDialog">
@@ -498,7 +520,7 @@
 
 <dialog id="helpDialog">
   <div class="dialog-head">
-    <h2>📖 CallBook v5.9.11</h2>
+    <h2>📖 CallBook v5.9.12</h2>
     <button class="close-x" id="helpCloseX">✕</button>
   </div>
   <div class="dialog-body">
@@ -525,7 +547,7 @@
 <script src="/vendor/leaflet.js"></script>
 <script src="/vendor/leaflet.markercluster.js"></script>
 <script>
-console.log('CallBook v5.9.11');
+console.log('CallBook v5.9.12');
 const THEME_KEY = 'callbook_theme';
 const VIEW_KEY = 'callbook_view';
 const LANG_KEY = 'callbook_lang';
@@ -870,7 +892,7 @@ function playPing(){
 }
 function stopPing(){
   if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
-  document.title='CallBook EA3GNF v5.9.11';
+  document.title='CallBook EA3GNF v5.9.12';
 }
 function updatePendingBadge(count){
   pendingRegistrations=Number(count)||0;
@@ -1734,11 +1756,11 @@ render(); setView(currentView);
 
 // --- INICIO PARCHE IDIOMAS v5.0 ---
 const TRANSLATIONS_EMBEDDED = {
-  es: {searchPlaceholder:"Buscar indicativo, ciudad, QRA... (Ctrl+K)",withCoords:"Con coords",operator:"Operador:",all:"Todos",band:"Banda:",allBands:"Todas",visible:"visibles",table:"Tabla",map:"Mapa",addQSO:"Añadir QSO",colIndicativo:"INDICATIVO",colQra:"QRA",colCiudad:"CIUDAD",colGrid:"GRID",colFrec:"FREC",colModo:"MODO",colBanda:"BANDA",colDist:"DIST",colOp:"OP",colFecha:"FECHA",colNotas:"NOTAS",colAcciones:"ACCIONES",languageLabel:"Idioma",saveClose:"Guardar y cerrar",qsos:"QSOs",indicativos:"indicativos",ciudades:"ciudades",ops:"ops",kmMax:"km max"},
-  ca: {searchPlaceholder:"Cerca indicatiu, ciutat, QRA... (Ctrl+K)",withCoords:"Amb coords",operator:"Operador:",all:"Tots",band:"Banda:",allBands:"Totes",visible:"visibles",table:"Taula",map:"Mapa",addQSO:"Afegir QSO",colIndicativo:"INDICATIU",colQra:"QRA",colCiudad:"CIUTAT",colGrid:"GRID",colFrec:"FREQ",colModo:"MODE",colBanda:"BANDA",colDist:"DIST",colOp:"OP",colFecha:"DATA",colNotas:"NOTES",colAcciones:"ACCIONS",languageLabel:"Idioma",saveClose:"Desar i tancar",qsos:"QSOs",indicativos:"indicatius",ciudades:"ciutats",ops:"ops",kmMax:"km max"},
-  gl: {searchPlaceholder:"Buscar indicativo, cidade, QRA... (Ctrl+K)",withCoords:"Con coords",operator:"Operador:",all:"Todos",band:"Banda:",allBands:"Todas",visible:"visibles",table:"Taboa",map:"Mapa",addQSO:"Engadir QSO",colIndicativo:"INDICATIVO",colQra:"QRA",colCiudad:"CIDADE",colGrid:"GRID",colFrec:"FREC",colModo:"MODO",colBanda:"BANDA",colDist:"DIST",colOp:"OP",colFecha:"DATA",colNotas:"NOTAS",colAcciones:"ACCIONS",languageLabel:"Idioma",saveClose:"Gardar e pechar",qsos:"QSOs",indicativos:"indicativos",ciudades:"cidades",ops:"ops",kmMax:"km max"},
-  en: {searchPlaceholder:"Search callsign, city, QRA... (Ctrl+K)",withCoords:"With coords",operator:"Operator:",all:"All",band:"Band:",allBands:"All",visible:"visible",table:"Table",map:"Map",addQSO:"Add QSO",colIndicativo:"CALLSIGN",colQra:"QRA",colCiudad:"CITY",colGrid:"GRID",colFrec:"FREQ",colModo:"MODE",colBanda:"BAND",colDist:"DIST",colOp:"OP",colFecha:"DATE",colNotas:"NOTES",colAcciones:"ACTIONS",languageLabel:"Language",saveClose:"Save and close",qsos:"QSOs",indicativos:"callsigns",ciudades:"cities",ops:"ops",kmMax:"km max"},
-  fr: {searchPlaceholder:"Rechercher indicatif, ville, QRA... (Ctrl+K)",withCoords:"Avec coords",operator:"Operateur:",all:"Tous",band:"Bande:",allBands:"Toutes",visible:"visibles",table:"Tableau",map:"Carte",addQSO:"Ajouter QSO",colIndicativo:"INDICATIF",colQra:"QRA",colCiudad:"VILLE",colGrid:"GRID",colFrec:"FREQ",colModo:"MODE",colBanda:"BANDE",colDist:"DIST",colOp:"OP",colFecha:"DATE",colNotas:"NOTES",colAcciones:"ACTIONS",languageLabel:"Langue",saveClose:"Enregistrer et fermer",qsos:"QSOs",indicativos:"indicatifs",ciudades:"villes",ops:"ops",kmMax:"km max"}
+  es: {searchPlaceholder:"Buscar indicativo, ciudad, QRA... (Ctrl+K)",withCoords:"Con coords",operator:"Operador:",all:"Todos",band:"Banda:",allBands:"Todas",visible:"visibles",table:"Tabla",map:"Mapa",addQSO:"Añadir QSO",colIndicativo:"INDICATIVO",colQra:"QRA",colCiudad:"CIUDAD",colGrid:"GRID",colFrec:"FREC",colModo:"MODO",colBanda:"BANDA",colDist:"DIST",colOp:"OP",colFecha:"FECHA",colNotas:"NOTAS",colAcciones:"ACCIONES",languageLabel:"Idioma",saveClose:"Guardar y cerrar",qsos:"QSOs",indicativos:"indicativos",ciudades:"ciudades",ops:"ops",kmMax:"km max",donateText:"☕ Si CallBook te sirve, puedes invitarme a un café. Es gratuito y la colaboración es voluntaria.",donatePaypal:"Donar por PayPal",donateBizum:"Donar por Bizum",donateBizumText:"Bizum: {n} · Importe: {i} € · Concepto: CallBook",donateBizumCopied:"Número de Bizum copiado",donateNote:"Donar no da acceso ni prioridad: las solicitudes se aprueban igual para todos."},
+  ca: {searchPlaceholder:"Cerca indicatiu, ciutat, QRA... (Ctrl+K)",withCoords:"Amb coords",operator:"Operador:",all:"Tots",band:"Banda:",allBands:"Totes",visible:"visibles",table:"Taula",map:"Mapa",addQSO:"Afegir QSO",colIndicativo:"INDICATIU",colQra:"QRA",colCiudad:"CIUTAT",colGrid:"GRID",colFrec:"FREQ",colModo:"MODE",colBanda:"BANDA",colDist:"DIST",colOp:"OP",colFecha:"DATA",colNotas:"NOTES",colAcciones:"ACCIONS",languageLabel:"Idioma",saveClose:"Desar i tancar",qsos:"QSOs",indicativos:"indicatius",ciudades:"ciutats",ops:"ops",kmMax:"km max",donateText:"☕ Si el CallBook et serveix, em pots convidar a un cafè. És gratuït i la col·laboració és voluntària.",donatePaypal:"Donar per PayPal",donateBizum:"Donar per Bizum",donateBizumText:"Bizum: {n} · Import: {i} € · Concepte: CallBook",donateBizumCopied:"Número de Bizum copiat",donateNote:"Donar no dona accés ni prioritat: les sol·licituds s'aproven igual per a tothom."},
+  gl: {searchPlaceholder:"Buscar indicativo, cidade, QRA... (Ctrl+K)",withCoords:"Con coords",operator:"Operador:",all:"Todos",band:"Banda:",allBands:"Todas",visible:"visibles",table:"Taboa",map:"Mapa",addQSO:"Engadir QSO",colIndicativo:"INDICATIVO",colQra:"QRA",colCiudad:"CIDADE",colGrid:"GRID",colFrec:"FREC",colModo:"MODO",colBanda:"BANDA",colDist:"DIST",colOp:"OP",colFecha:"DATA",colNotas:"NOTAS",colAcciones:"ACCIONS",languageLabel:"Idioma",saveClose:"Gardar e pechar",qsos:"QSOs",indicativos:"indicativos",ciudades:"cidades",ops:"ops",kmMax:"km max",donateText:"☕ Se CallBook che serve, podes convidarme a un café. É gratuíto e a colaboración é voluntaria.",donatePaypal:"Doar por PayPal",donateBizum:"Doar por Bizum",donateBizumText:"Bizum: {n} · Importe: {i} € · Concepto: CallBook",donateBizumCopied:"Número de Bizum copiado",donateNote:"Doar non dá acceso nin prioridade: as solicitudes apróbanse igual para todos."},
+  en: {searchPlaceholder:"Search callsign, city, QRA... (Ctrl+K)",withCoords:"With coords",operator:"Operator:",all:"All",band:"Band:",allBands:"All",visible:"visible",table:"Table",map:"Map",addQSO:"Add QSO",colIndicativo:"CALLSIGN",colQra:"QRA",colCiudad:"CITY",colGrid:"GRID",colFrec:"FREQ",colModo:"MODE",colBanda:"BAND",colDist:"DIST",colOp:"OP",colFecha:"DATE",colNotas:"NOTES",colAcciones:"ACTIONS",languageLabel:"Language",saveClose:"Save and close",qsos:"QSOs",indicativos:"callsigns",ciudades:"cities",ops:"ops",kmMax:"km max",donateText:"☕ If CallBook is useful to you, you can buy me a coffee. It is free and support is voluntary.",donatePaypal:"Donate with PayPal",donateBizum:"Donate with Bizum",donateBizumText:"Bizum: {n} · Amount: €{i} · Reference: CallBook",donateBizumCopied:"Bizum number copied",donateNote:"Donating gives no access or priority: requests are approved the same for everyone."},
+  fr: {searchPlaceholder:"Rechercher indicatif, ville, QRA... (Ctrl+K)",withCoords:"Avec coords",operator:"Operateur:",all:"Tous",band:"Bande:",allBands:"Toutes",visible:"visibles",table:"Tableau",map:"Carte",addQSO:"Ajouter QSO",colIndicativo:"INDICATIF",colQra:"QRA",colCiudad:"VILLE",colGrid:"GRID",colFrec:"FREQ",colModo:"MODE",colBanda:"BANDE",colDist:"DIST",colOp:"OP",colFecha:"DATE",colNotas:"NOTES",colAcciones:"ACTIONS",languageLabel:"Langue",saveClose:"Enregistrer et fermer",qsos:"QSOs",indicativos:"indicatifs",ciudades:"villes",ops:"ops",kmMax:"km max",donateText:"☕ Si CallBook vous sert, vous pouvez m'offrir un café. Il est gratuit et le soutien est volontaire.",donatePaypal:"Donner par PayPal",donateBizum:"Donner par Bizum",donateBizumText:"Bizum : {n} · Montant : {i} € · Référence : CallBook",donateBizumCopied:"Numéro Bizum copié",donateNote:"Donner ne donne ni accès ni priorité : les demandes sont approuvées de la même façon pour tous."}
 };
 let currentLang = localStorage.getItem(LANG_KEY) || 'es';
 let currentDict = TRANSLATIONS_EMBEDDED[currentLang] || TRANSLATIONS_EMBEDDED['es'];
@@ -1813,7 +1835,26 @@ document.addEventListener('DOMContentLoaded', ()=>{
 });
 // --- FIN PARCHE IDIOMAS v5.0 ---
 
-console.log('CallBook v5.9.11 listo');
+
+// Donativos voluntarios (mismo sistema que el programador Radtel)
+let donationAmount = 5;
+document.querySelectorAll('[data-donation-amount]').forEach(btn=>btn.addEventListener('click',()=>{
+  donationAmount = Number(btn.dataset.donationAmount);
+  document.querySelectorAll('[data-donation-amount]').forEach(b=>b.classList.toggle('active', b===btn));
+  const bizumText=document.getElementById('donationBizumText');
+  if(bizumText.style.display==='block') bizumText.textContent = t('donateBizumText').replace('{n}', donationBizumNumber()).replace('{i}', donationAmount);
+}));
+function donationBizumNumber(){ return "675" + "066" + "883"; }
+document.getElementById('donatePaypalBtn').addEventListener('click',()=>window.open('https://paypal.me/MartinezGallart/' + donationAmount, '_blank', 'noopener'));
+document.getElementById('donateBizumBtn').addEventListener('click',async()=>{
+  const num=donationBizumNumber();
+  const el=document.getElementById('donationBizumText');
+  el.textContent=t('donateBizumText').replace('{n}',num).replace('{i}',donationAmount);
+  el.style.display='block';
+  try{ await navigator.clipboard.writeText(num); showToast(t('donateBizumCopied'),'ok'); }catch(e){}
+});
+
+console.log('CallBook v5.9.12 listo');
 </script>
 </body>
 </html>
